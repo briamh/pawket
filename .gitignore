@@ -24,3 +24,7 @@ yarn-error.log*
 # Editor/IDE
 .vscode/
 .idea/
+
+# Large reference recordings (keep local only)
+*.mov
+*.mp4

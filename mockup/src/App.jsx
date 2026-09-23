@@ -1,0 +1,197 @@
+import { useEffect, useMemo, useState } from 'react'
+import { DOGS, seedTransactions, seedVisitors } from './data.js'
+import { isToday } from './utils.js'
+import PhoneFrame from './components/PhoneFrame.jsx'
+import TabBar from './components/TabBar.jsx'
+import AddSheet from './components/AddSheet.jsx'
+import VisitModal from './components/VisitModal.jsx'
+import Toast from './components/Toast.jsx'
+import Home from './screens/Home.jsx'
+import Ledger from './screens/Ledger.jsx'
+import Bills from './screens/Bills.jsx'
+import Savings from './screens/Savings.jsx'
+import Me from './screens/Me.jsx'
+
+const SCREENS = [
+  { id: 'home', label: 'Home · Yard' },
+  { id: 'ledger', label: 'Ledger' },
+  { id: 'bills', label: 'Bills' },
+  { id: 'savings', label: 'Savings' },
+  { id: 'me', label: 'Me' },
+]
+
+const MAX_DAILY_VISITS = 3
+
+// Deep links for design review, e.g. ?view=ledger-stats, ?view=visit, ?view=receipt
+const VIEW = new URLSearchParams(window.location.search).get('view') ?? ''
+const [VIEW_SCREEN, VIEW_SUB] = VIEW.split('-')
+const initialScreen = ['ledger', 'bills', 'savings', 'me'].includes(VIEW_SCREEN) ? VIEW_SCREEN : 'home'
+const initialOverlay = ['receipt', 'checkin', 'dogex'].includes(VIEW) ? VIEW : null
+
+export default function App() {
+  const [screen, setScreen] = useState(initialScreen)
+  const [txs, setTxs] = useState(seedTransactions)
+  const [visitors, setVisitors] = useState(seedVisitors)
+  const [biscuits, setBiscuits] = useState(200)
+  const [addOpen, setAddOpen] = useState(VIEW === 'add')
+  const [arriving, setArriving] = useState(VIEW === 'visit' ? { dog: DOGS[3], cat: 'groceries' } : null) // { dog, cat }
+  const [toast, setToast] = useState(null)
+  const [homeOverlay, setHomeOverlay] = useState(initialOverlay) // receipt | checkin | dogex
+
+  const flash = (msg) => {
+    setToast({ msg, key: Date.now() })
+  }
+
+  useEffect(() => {
+    if (!toast) return
+    const t = setTimeout(() => setToast(null), 2200)
+    return () => clearTimeout(t)
+  }, [toast])
+
+  const todayTxs = useMemo(() => txs.filter((t) => isToday(t.date)), [txs])
+
+  const addTransaction = (t) => {
+    setTxs((prev) => [{ ...t, id: `tx-${Date.now()}` }, ...prev])
+    setAddOpen(false)
+    if (t.type !== 'expense') {
+      flash('Income logged! 🦴 +2')
+      setBiscuits((b) => b + 2)
+      return
+    }
+    // A new pup visits for each of the first 3 distinct expense categories today.
+    const triggered = visitors.map((v) => v.cat)
+    if (visitors.length < MAX_DAILY_VISITS && !triggered.includes(t.cat)) {
+      const present = visitors.map((v) => v.dogId)
+      const pool = DOGS.filter((dog) => !present.includes(dog.id))
+      const dog = pool[Math.floor(Math.random() * pool.length)]
+      setScreen('home')
+      setTimeout(() => setArriving({ dog, cat: t.cat }), 350)
+    } else {
+      flash(
+        visitors.length >= MAX_DAILY_VISITS
+          ? 'Logged! The yard is full for today 🐾'
+          : 'Logged! Try a new category to invite a pup',
+      )
+    }
+  }
+
+  const welcomeDog = () => {
+    const { dog, cat } = arriving
+    setVisitors((v) => [
+      ...v,
+      { dogId: dog.id, cat, x: 0.3 + Math.random() * 0.35, y: 0.52 + Math.random() * 0.12, isNew: true },
+    ])
+    setBiscuits((b) => b + 5)
+    setArriving(null)
+    flash(`${dog.name} joined the yard! 🦴 +5`)
+  }
+
+  const reset = () => {
+    setTxs(seedTransactions())
+    setVisitors(seedVisitors())
+    setBiscuits(200)
+    setScreen('home')
+    setHomeOverlay(null)
+    setAddOpen(false)
+    setArriving(null)
+  }
+
+  const shared = { txs, setTxs, biscuits, setBiscuits, flash, goHome: () => setScreen('home') }
+
+  return (
+    <div className="stage">
+      <aside className="panel">
+        <div className="panel-brand">
+          <img src="/assets/icons/biscuit.webp" alt="" />
+          <div>
+            <h1>Pawket</h1>
+            <p>iOS UI mockup · v0.1</p>
+          </div>
+        </div>
+        <h2>Screens</h2>
+        <nav>
+          {SCREENS.map((s) => (
+            <button
+              key={s.id}
+              className={screen === s.id ? 'on' : ''}
+              onClick={() => {
+                setScreen(s.id)
+                setHomeOverlay(null)
+              }}
+            >
+              {s.label}
+            </button>
+          ))}
+        </nav>
+        <h2>Flows</h2>
+        <nav>
+          <button onClick={() => setAddOpen(true)}>Add transaction</button>
+          <button
+            onClick={() => {
+              setScreen('home')
+              setHomeOverlay('receipt')
+            }}
+          >
+            Today’s receipt (pull down)
+          </button>
+          <button
+            onClick={() => {
+              setScreen('home')
+              setHomeOverlay('dogex')
+            }}
+          >
+            Dog-ex
+          </button>
+          <button
+            onClick={() => {
+              setScreen('home')
+              setHomeOverlay('checkin')
+            }}
+          >
+            Daily check-in
+          </button>
+        </nav>
+        <button className="panel-reset" onClick={reset}>
+          Reset demo
+        </button>
+        <p className="panel-hint">
+          Tip: log an expense in a <b>new category</b> (e.g. Groceries) to invite a third pup. Drag
+          pups around, tap them to chat, pull down on the yard for today’s receipt.
+        </p>
+      </aside>
+
+      <PhoneFrame dark={screen === 'home'}>
+        <div className="app">
+          {screen === 'home' && (
+            <Home
+              {...shared}
+              visitors={visitors}
+              setVisitors={setVisitors}
+              todayTxs={todayTxs}
+              overlay={homeOverlay}
+              setOverlay={setHomeOverlay}
+            />
+          )}
+          {screen === 'ledger' && <Ledger {...shared} initialTab={VIEW_SUB} />}
+          {screen === 'bills' && <Bills {...shared} />}
+          {screen === 'savings' && <Savings {...shared} />}
+          {screen === 'me' && <Me {...shared} />}
+
+          <TabBar
+            screen={screen}
+            onNav={(s) => {
+              setScreen(s)
+              setHomeOverlay(null)
+            }}
+            onAdd={() => setAddOpen(true)}
+            overScene={screen === 'home'}
+          />
+
+          <AddSheet open={addOpen} onClose={() => setAddOpen(false)} onSave={addTransaction} />
+          {arriving && <VisitModal {...arriving} onWelcome={welcomeDog} />}
+          {toast && <Toast key={toast.key} msg={toast.msg} />}
+        </div>
+      </PhoneFrame>
+    </div>
+  )
+}
