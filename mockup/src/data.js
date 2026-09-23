@@ -84,6 +84,16 @@ export const DOGS = [
   },
 ]
 
+// Which way each drawing faces, so pups can turn toward where they walk.
+export const FACING = {
+  samoyed: 1,
+  pug: 1,
+  shiba: 1,
+  corgi: 1,
+  pomeranian: 1,
+  dachshund: -1,
+}
+
 // Undiscovered pups shown as silhouettes in the Dog-ex.
 export const LOCKED_DOGS = ['Husky', 'Golden', 'Frenchie', 'Beagle', 'Poodle', 'Bernese']
 
@@ -192,10 +202,11 @@ export function seedTransactions() {
 }
 
 // The two pups already in the yard today (from today's coffee + food entries).
+// x is a fraction of the (scrollable) yard width, y a fraction of its height.
 export function seedVisitors() {
   return [
-    { dogId: 'samoyed', cat: 'coffee', x: 0.24, y: 0.7 },
-    { dogId: 'pug', cat: 'food', x: 0.68, y: 0.8 },
+    { dogId: 'samoyed', cat: 'coffee', x: 0.36, y: 0.72 },
+    { dogId: 'pug', cat: 'food', x: 0.52, y: 0.8 },
   ]
 }
 

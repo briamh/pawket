@@ -79,7 +79,8 @@ export default function App() {
     const { dog, cat } = arriving
     setVisitors((v) => [
       ...v,
-      { dogId: dog.id, cat, x: 0.3 + Math.random() * 0.35, y: 0.52 + Math.random() * 0.12, isNew: true },
+      // x: null lets the yard drop the new pup somewhere inside the current view
+      { dogId: dog.id, cat, x: null, y: 0.66 + Math.random() * 0.12, isNew: true },
     ])
     setBiscuits((b) => b + 5)
     setArriving(null)

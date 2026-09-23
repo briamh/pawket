@@ -164,7 +164,7 @@ img {
   width: 393px;
   height: 852px;
   border-radius: 55px;
-  overflow: hidden;
+  overflow: clip; /* clip, not hidden: nothing can scroll the screen itself */
   background: var(--paper);
   isolation: isolate;
 }
@@ -217,7 +217,7 @@ img {
 .app {
   position: absolute;
   inset: 0;
-  overflow: hidden;
+  overflow: clip;
 }
 
 /* ------------------------------------------------------------------ tab bar */
@@ -291,26 +291,115 @@ img {
 .home {
   position: absolute;
   inset: 0;
-  background: #cfe8f7;
+  background: #a7d8ff;
 }
-.scene {
+.yard {
   position: absolute;
   inset: 0;
+  overflow: clip;
   touch-action: none;
+  cursor: grab;
   transition: transform 0.25s;
+  background: linear-gradient(#9fd3fb 0%, #c4e5fb 30%, #dcedf3 40%, #e4efe9 48%);
 }
-.scene:active {
+.yard:active {
+  cursor: grabbing;
   transition: none;
+}
+.sky,
+.world {
+  position: absolute;
+  top: 0;
+  left: 0;
+  height: 100%;
+  will-change: transform;
+}
+.world {
+  z-index: 2;
+  pointer-events: none; /* let taps reach the sun behind the scenery; pups opt back in */
 }
 .backdrop {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
-  object-fit: cover;
-  object-position: center bottom;
   pointer-events: none;
 }
+
+/* sky: sun + drifting clouds */
+.cloud {
+  position: absolute;
+  left: 0;
+  pointer-events: none;
+  filter: drop-shadow(0 3px 0 rgba(62, 74, 94, 0.06));
+  animation: drift linear infinite;
+}
+.cloud.soft {
+  opacity: 0.75;
+}
+@keyframes drift {
+  from {
+    transform: translateX(-240px);
+  }
+  to {
+    transform: translateX(var(--sky-w));
+  }
+}
+.sun {
+  position: absolute;
+  top: 58px;
+  width: 112px;
+  height: 104px;
+  margin-left: -56px;
+  cursor: pointer;
+}
+.sun img {
+  position: relative;
+  width: 100%;
+  animation: sway 7s ease-in-out infinite;
+}
+.sun img.spin {
+  animation: sun-spin 1.1s cubic-bezier(0.3, 1.3, 0.5, 1), sway 7s ease-in-out 1.1s infinite;
+}
+.sun-glow {
+  position: absolute;
+  inset: -34px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 236, 160, 0.85) 0%, rgba(255, 236, 160, 0.35) 40%, transparent 68%);
+  animation: glow 4s ease-in-out infinite;
+}
+@keyframes sway {
+  0%,
+  100% {
+    transform: rotate(-5deg);
+  }
+  50% {
+    transform: rotate(5deg) translateY(-3px);
+  }
+}
+@keyframes sun-spin {
+  from {
+    transform: rotate(0) scale(1);
+  }
+  50% {
+    transform: rotate(200deg) scale(1.18);
+  }
+  to {
+    transform: rotate(360deg) scale(1);
+  }
+}
+@keyframes glow {
+  0%,
+  100% {
+    opacity: 0.7;
+    transform: scale(0.95);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.08);
+  }
+}
+
 .pull-hint {
   position: absolute;
   top: 58px;
@@ -326,28 +415,105 @@ img {
   white-space: nowrap;
   transition: opacity 0.15s, background 0.15s;
   z-index: 5;
+  pointer-events: none;
 }
 .pull-hint.ready {
   background: var(--butter);
 }
 
+.pan-arrow {
+  position: absolute;
+  top: 50%;
+  z-index: 6;
+  width: 34px;
+  height: 46px;
+  margin-top: -23px;
+  border: 2px solid var(--ink);
+  background: rgba(255, 253, 247, 0.92);
+  font-family: var(--font-display);
+  font-size: 28px;
+  line-height: 1;
+  color: var(--ink);
+  box-shadow: var(--shadow);
+  transition: opacity 0.2s, transform 0.15s;
+}
+.pan-arrow:active {
+  transform: scale(0.9);
+}
+.pan-arrow.left {
+  left: -2px;
+  border-radius: 0 16px 16px 0;
+}
+.pan-arrow.right {
+  right: -2px;
+  border-radius: 16px 0 0 16px;
+}
+.minimap {
+  position: absolute;
+  bottom: 142px;
+  left: 50%;
+  width: 64px;
+  height: 7px;
+  margin-left: -32px;
+  border-radius: 4px;
+  background: rgba(62, 74, 94, 0.2);
+  z-index: 6;
+}
+.minimap span {
+  position: absolute;
+  top: 0;
+  height: 100%;
+  border-radius: 4px;
+  background: var(--paper);
+  box-shadow: 0 0 0 1.5px var(--ink);
+}
+
+/* pups */
 .yard-dog {
   position: absolute;
   transform: translate(-50%, -100%);
+  pointer-events: auto;
   cursor: grab;
   touch-action: none;
 }
-.yard-dog:active {
-  cursor: grabbing;
+/* generous invisible hit area so pups are easy to grab */
+.yard-dog::before {
+  content: '';
+  position: absolute;
+  inset: -18px -14px -10px;
 }
 .yard-dog img {
   width: 100%;
   display: block;
   pointer-events: none;
 }
+.dog-lift {
+  transform-origin: 50% 100%;
+  transition: transform 0.18s cubic-bezier(0.3, 1.5, 0.5, 1);
+}
+.yard-dog.lifted {
+  cursor: grabbing;
+}
+.yard-dog.lifted .dog-lift {
+  transform: translateY(-18px) scale(1.08) rotate(var(--tilt));
+  filter: drop-shadow(0 6px 4px rgba(62, 74, 94, 0.18));
+}
+.dog-face {
+  transform-origin: 50% 100%;
+  transition: transform 0.25s;
+}
+.dog-anim {
+  transform-origin: 50% 100%;
+}
 .dog-bob {
   animation: bob 3.2s ease-in-out infinite;
   transform-origin: 50% 100%;
+}
+.yard-dog.walking .dog-bob {
+  animation: trot 0.42s ease-in-out infinite;
+}
+.yard-dog.lifted .dog-bob {
+  animation: dangle 0.9s ease-in-out infinite;
 }
 .dog-shadow {
   position: absolute;
@@ -356,8 +522,13 @@ img {
   bottom: -4px;
   height: 10px;
   border-radius: 50%;
-  background: rgba(62, 90, 60, 0.18);
+  background: rgba(62, 90, 60, 0.2);
   z-index: -1;
+  transition: transform 0.18s, opacity 0.18s;
+}
+.yard-dog.lifted .dog-shadow {
+  transform: scale(0.75);
+  opacity: 0.55;
 }
 .yard-dog.arrive {
   animation: arrive 0.9s cubic-bezier(0.3, 1.4, 0.5, 1) both;
@@ -377,6 +548,24 @@ img {
     transform: translateY(0) scaleY(1);
   }
 }
+@keyframes trot {
+  0%,
+  100% {
+    transform: translateY(0) rotate(-2deg);
+  }
+  50% {
+    transform: translateY(-7px) rotate(2deg);
+  }
+}
+@keyframes dangle {
+  0%,
+  100% {
+    transform: rotate(-4deg);
+  }
+  50% {
+    transform: rotate(4deg);
+  }
+}
 @keyframes arrive {
   from {
     opacity: 0;
@@ -388,11 +577,210 @@ img {
   }
 }
 
+/* tap reactions */
+.r-hop {
+  animation: r-hop 0.9s ease-out;
+}
+.r-spin {
+  animation: r-spin 0.9s cubic-bezier(0.3, 1.2, 0.5, 1);
+}
+.r-wag {
+  animation: r-wag 0.9s ease-in-out;
+}
+.r-flip {
+  animation: r-flip 0.9s ease-in-out;
+}
+.r-bark {
+  animation: r-bark 0.6s ease-out;
+}
+.r-perk {
+  animation: r-perk 0.5s ease-out;
+}
+.r-plop {
+  animation: r-plop 0.45s ease-out;
+}
+@keyframes r-hop {
+  0% {
+    transform: none;
+  }
+  12% {
+    transform: scale(1.1, 0.86);
+  }
+  32% {
+    transform: translateY(-40px) scale(0.92, 1.1);
+  }
+  52% {
+    transform: scale(1.1, 0.88);
+  }
+  68% {
+    transform: translateY(-16px) scale(0.97, 1.04);
+  }
+  84% {
+    transform: scale(1.04, 0.96);
+  }
+  100% {
+    transform: none;
+  }
+}
+@keyframes r-spin {
+  0% {
+    transform: none;
+  }
+  15% {
+    transform: scale(1.08, 0.9);
+  }
+  60% {
+    transform: translateY(-30px) rotate(360deg);
+  }
+  80% {
+    transform: rotate(360deg) scale(1.06, 0.94);
+  }
+  100% {
+    transform: rotate(360deg);
+  }
+}
+@keyframes r-wag {
+  0%,
+  100% {
+    transform: none;
+  }
+  10%,
+  30%,
+  50%,
+  70% {
+    transform: rotate(-9deg);
+  }
+  20%,
+  40%,
+  60%,
+  80% {
+    transform: rotate(9deg);
+  }
+}
+@keyframes r-flip {
+  0%,
+  100% {
+    transform: none;
+  }
+  25% {
+    transform: translateY(-14px) scaleX(0);
+  }
+  50% {
+    transform: scaleX(-1);
+  }
+  75% {
+    transform: translateY(-14px) scaleX(0);
+  }
+}
+@keyframes r-bark {
+  0%,
+  100% {
+    transform: none;
+  }
+  15% {
+    transform: scale(0.94, 1.08) translateY(-4px);
+  }
+  30% {
+    transform: translateX(-4px) scale(1.06, 0.95);
+  }
+  45% {
+    transform: translateX(4px);
+  }
+  60% {
+    transform: translateX(-3px);
+  }
+}
+@keyframes r-perk {
+  0%,
+  100% {
+    transform: none;
+  }
+  35% {
+    transform: translateY(-12px) scale(0.96, 1.06);
+  }
+  70% {
+    transform: scale(1.04, 0.96);
+  }
+}
+@keyframes r-plop {
+  0% {
+    transform: scale(1.12, 0.84);
+  }
+  50% {
+    transform: scale(0.96, 1.05);
+  }
+  100% {
+    transform: none;
+  }
+}
+
+/* particles */
+.pt {
+  position: absolute;
+  left: 50%;
+  top: 22%;
+  z-index: 3;
+  pointer-events: none;
+  animation: float-up 1.2s ease-out both;
+}
+.pt-text {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 20px;
+  color: var(--paper);
+  -webkit-text-stroke: 5px var(--ink);
+  paint-order: stroke fill;
+  white-space: nowrap;
+}
+.pt-text.small {
+  font-size: 24px;
+}
+.pt-note {
+  font-size: 24px;
+  font-weight: 700;
+  color: #7aa7e0;
+  -webkit-text-stroke: 1px var(--ink);
+}
+.pt-dust {
+  top: auto;
+  bottom: -6px;
+  width: 16px;
+  height: 10px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.85);
+  border: 1.5px solid rgba(62, 74, 94, 0.4);
+  animation: dust 0.6s ease-out both;
+}
+@keyframes float-up {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, 10px) scale(0.4);
+  }
+  20% {
+    opacity: 1;
+    transform: translate(calc(-50% + var(--dx) * 0.5), -16px) scale(1.1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(calc(-50% + var(--dx)), -70px) scale(0.9);
+  }
+}
+@keyframes dust {
+  from {
+    opacity: 1;
+    transform: translate(-50%, 0) scale(0.6);
+  }
+  to {
+    opacity: 0;
+    transform: translate(calc(-50% + var(--dx) * 1.4), -6px) scale(1.4);
+  }
+}
+
 .speech {
   position: absolute;
   bottom: calc(100% + 6px);
   left: 50%;
-  transform: translateX(-50%);
+  transform: translateX(calc(-50% + var(--shift, 0px)));
   width: 180px;
   background: var(--paper);
   border: 2px solid var(--ink);
@@ -416,7 +804,7 @@ img {
   content: '';
   position: absolute;
   bottom: -8px;
-  left: 50%;
+  left: calc(50% - var(--shift, 0px));
   width: 12px;
   height: 12px;
   margin-left: -6px;
@@ -428,11 +816,11 @@ img {
 @keyframes pop {
   from {
     opacity: 0;
-    transform: translateX(-50%) scale(0.7);
+    transform: translateX(calc(-50% + var(--shift, 0px))) scale(0.7);
   }
   to {
     opacity: 1;
-    transform: translateX(-50%) scale(1);
+    transform: translateX(calc(-50% + var(--shift, 0px))) scale(1);
   }
 }
 

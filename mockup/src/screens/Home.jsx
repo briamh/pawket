@@ -1,6 +1,7 @@
-import { useRef, useState } from 'react'
+import { useState } from 'react'
 import { DOGS, LOCKED_DOGS, TIPS, dogImg, icon } from '../data.js'
 import Receipt from '../components/Receipt.jsx'
+import Yard from '../components/Yard.jsx'
 
 const SIDE_BUTTONS = [
   { id: 'checkin', icon: 'calendar', label: 'Check-in', dot: true },
@@ -11,104 +12,17 @@ const SIDE_BUTTONS = [
 ]
 
 export default function Home({ visitors, setVisitors, todayTxs, biscuits, setBiscuits, flash, overlay, setOverlay }) {
-  const sceneRef = useRef(null)
-  const [bubble, setBubble] = useState(null) // { dogId, text }
-  const [pull, setPull] = useState(0)
   const [tip, setTip] = useState(null)
-  const [petted, setPetted] = useState({})
-  const drag = useRef(null)
-  const pullStart = useRef(null)
-
-  // ---- dog drag / tap -------------------------------------------------------
-  const onDogDown = (e, i) => {
-    e.stopPropagation()
-    e.currentTarget.setPointerCapture(e.pointerId)
-    drag.current = { i, sx: e.clientX, sy: e.clientY, moved: false }
-  }
-  const onDogMove = (e) => {
-    const d = drag.current
-    if (!d) return
-    const rect = sceneRef.current.getBoundingClientRect()
-    if (Math.hypot(e.clientX - d.sx, e.clientY - d.sy) > 6) d.moved = true
-    if (!d.moved) return
-    const x = Math.min(0.92, Math.max(0.08, (e.clientX - rect.left) / rect.width))
-    const y = Math.min(0.86, Math.max(0.56, (e.clientY - rect.top) / rect.height))
-    setVisitors((v) => v.map((dog, j) => (j === d.i ? { ...dog, x, y, isNew: false } : dog)))
-  }
-  const onDogUp = (e, v) => {
-    const d = drag.current
-    drag.current = null
-    if (!d || d.moved) return
-    const dog = DOGS.find((x) => x.id === v.dogId)
-    const text = dog.lines[Math.floor(Math.random() * dog.lines.length)]
-    setBubble({ dogId: v.dogId, text, key: Date.now() })
-    if (!petted[v.dogId]) {
-      setPetted((p) => ({ ...p, [v.dogId]: true }))
-      setBiscuits((b) => b + 1)
-    }
-  }
-
-  // ---- pull down for today's receipt -----------------------------------------
-  const onSceneDown = (e) => {
-    pullStart.current = e.clientY
-    setBubble(null)
-    setTip(null)
-  }
-  const onSceneMove = (e) => {
-    if (pullStart.current == null) return
-    setPull(Math.max(0, Math.min(140, e.clientY - pullStart.current)))
-  }
-  const onSceneUp = () => {
-    if (pull > 90) setOverlay('receipt')
-    pullStart.current = null
-    setPull(0)
-  }
-
-  const sorted = visitors.map((v, i) => ({ ...v, i })).sort((a, b) => a.y - b.y)
   const seenIds = visitors.map((v) => v.dogId)
 
   return (
-    <div className="home">
-      <div
-        className="scene"
-        ref={sceneRef}
-        onPointerDown={onSceneDown}
-        onPointerMove={onSceneMove}
-        onPointerUp={onSceneUp}
-        onPointerLeave={onSceneUp}
-        style={{ transform: `translateY(${pull * 0.35}px)` }}
-      >
-        <img className="backdrop" src="/assets/garden.webp" alt="" draggable={false} />
-
-        <div className={`pull-hint ${pull > 90 ? 'ready' : ''}`} style={{ opacity: pull > 8 ? 1 : 0 }}>
-          {pull > 90 ? 'Release for today’s receipt' : 'Pull down for today’s receipt'}
-        </div>
-
-        {sorted.map((v) => {
-          const dog = DOGS.find((d) => d.id === v.dogId)
-          return (
-            <div
-              key={v.dogId}
-              className={`yard-dog ${v.isNew ? 'arrive' : ''}`}
-              style={{ left: `${v.x * 100}%`, top: `${v.y * 100}%`, width: dog.width, zIndex: Math.round(v.y * 100) }}
-              onPointerDown={(e) => onDogDown(e, v.i)}
-              onPointerMove={onDogMove}
-              onPointerUp={(e) => onDogUp(e, v)}
-            >
-              {bubble?.dogId === v.dogId && (
-                <div className="speech" key={bubble.key}>
-                  <b>{dog.name}</b>
-                  {bubble.text}
-                </div>
-              )}
-              <div className="dog-bob" style={{ animationDelay: `${v.i * -0.7}s` }}>
-                <img src={dogImg(dog.id)} alt={dog.name} draggable={false} />
-              </div>
-              <div className="dog-shadow" />
-            </div>
-          )
-        })}
-      </div>
+    <div className="home" onPointerDown={() => setTip(null)}>
+      <Yard
+        visitors={visitors}
+        setVisitors={setVisitors}
+        setBiscuits={setBiscuits}
+        onPull={() => setOverlay('receipt')}
+      />
 
       {/* top-left: currency + tip pup */}
       <div className="hud-left">
@@ -116,7 +30,11 @@ export default function Home({ visitors, setVisitors, todayTxs, biscuits, setBis
           <img src={icon('biscuit')} alt="" />
           <span>{biscuits}</span>
         </div>
-        <button className="tip-pup" onClick={() => setTip(TIPS[Math.floor(Math.random() * TIPS.length)])}>
+        <button
+          className="tip-pup"
+          onPointerDown={(e) => e.stopPropagation()}
+          onClick={() => setTip(TIPS[Math.floor(Math.random() * TIPS.length)])}
+        >
           <img src={icon('pupface')} alt="" />
           <span>Daily tip</span>
         </button>
