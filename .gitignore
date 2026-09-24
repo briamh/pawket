@@ -1,10 +1,43 @@
 # Dependencies
 node_modules/
 
-# Environment variables / secrets
+# ---------------------------------------------------------------
+# Secrets — never commit these. Put real keys in .env (ignored)
+# and commit a .env.example with placeholder values instead.
+# ---------------------------------------------------------------
 .env
 .env.*
+*.env
 !.env.example
+
+# API keys, tokens, credentials
+secrets.*
+*secret*.json
+credentials.json
+*credentials*.json
+service-account*.json
+*.token
+.npmrc
+
+# Private keys & certificates (incl. Apple App Store Connect .p8 keys)
+*.pem
+*.key
+*.p8
+*.p12
+*.pfx
+*.mobileprovision
+
+# iOS config files that commonly hold keys
+Secrets.xcconfig
+GoogleService-Info.plist
+
+# Personal Claude Code settings (may hold local permissions/tokens)
+.claude/settings.local.json
+CLAUDE.local.md
+
+# Xcode per-user and build data (for the upcoming iOS app)
+xcuserdata/
+DerivedData/
 
 # Build output
 dist/
