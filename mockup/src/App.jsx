@@ -6,6 +6,9 @@ import TabBar from './components/TabBar.jsx'
 import AddSheet from './components/AddSheet.jsx'
 import VisitModal from './components/VisitModal.jsx'
 import Toast from './components/Toast.jsx'
+import Closet from './components/Closet.jsx'
+import BackdropShop from './components/BackdropShop.jsx'
+import { ITEMS, backdropById } from './catalog.js'
 import Home from './screens/Home.jsx'
 import Ledger from './screens/Ledger.jsx'
 import Bills from './screens/Bills.jsx'
@@ -27,6 +30,30 @@ const VIEW = new URLSearchParams(window.location.search).get('view') ?? ''
 const [VIEW_SCREEN, VIEW_SUB] = VIEW.split('-')
 const initialScreen = ['ledger', 'bills', 'savings', 'me'].includes(VIEW_SCREEN) ? VIEW_SCREEN : 'home'
 const initialOverlay = ['receipt', 'checkin', 'dogex'].includes(VIEW) ? VIEW : null
+const VIEW_STYLE = new URLSearchParams(window.location.search).get('style')
+
+const FREE_ITEMS = ITEMS.filter((i) => !i.price).map((i) => i.id)
+
+// State that survives a page refresh (per browser). Storage can be unavailable
+// (private windows, blocked site data), so every access is guarded.
+function usePersisted(key, initial) {
+  const [value, setValue] = useState(() => {
+    try {
+      const raw = localStorage.getItem(`pawket:${key}`)
+      return raw == null ? initial : JSON.parse(raw)
+    } catch {
+      return initial
+    }
+  })
+  useEffect(() => {
+    try {
+      localStorage.setItem(`pawket:${key}`, JSON.stringify(value))
+    } catch {
+      /* not persisted — fine for a mockup */
+    }
+  }, [key, value])
+  return [value, setValue]
+}
 
 export default function App() {
   const [screen, setScreen] = useState(initialScreen)
@@ -37,6 +64,17 @@ export default function App() {
   const [arriving, setArriving] = useState(VIEW === 'visit' ? { dog: DOGS[3], cat: 'groceries' } : null) // { dog, cat }
   const [toast, setToast] = useState(null)
   const [homeOverlay, setHomeOverlay] = useState(initialOverlay) // receipt | checkin | dogex
+  const [style, setStyle] = usePersisted('style', 'doodle') // 'doodle' | '3d'
+  const [outfits, setOutfits] = usePersisted('outfits', {}) // dogId -> { head, eyes, neck }
+  const [ownedItems, setOwnedItems] = usePersisted('ownedItems', FREE_ITEMS)
+  const [backdropId, setBackdropId] = usePersisted('backdrop', 'garden')
+  const [ownedBackdrops, setOwnedBackdrops] = usePersisted('ownedBackdrops', ['garden'])
+  const [closetFor, setClosetFor] = useState(VIEW === 'closet' ? 'samoyed' : null) // dogId being dressed
+  const [shopOpen, setShopOpen] = useState(VIEW === 'shop')
+
+  useEffect(() => {
+    if (VIEW_STYLE === '3d' || VIEW_STYLE === 'doodle') setStyle(VIEW_STYLE)
+  }, [setStyle])
 
   const flash = (msg) => {
     setToast({ msg, key: Date.now() })
@@ -95,6 +133,12 @@ export default function App() {
     setHomeOverlay(null)
     setAddOpen(false)
     setArriving(null)
+    setOutfits({})
+    setOwnedItems(FREE_ITEMS)
+    setBackdropId('garden')
+    setOwnedBackdrops(['garden'])
+    setClosetFor(null)
+    setShopOpen(false)
   }
 
   const shared = { txs, setTxs, biscuits, setBiscuits, flash, goHome: () => setScreen('home') }
@@ -106,7 +150,7 @@ export default function App() {
           <img src="/assets/icons/biscuit.webp" alt="" />
           <div>
             <h1>Pawket</h1>
-            <p>iOS UI mockup · v0.1</p>
+            <p>iOS UI mockup · v0.2</p>
           </div>
         </div>
         <h2>Screens</h2>
@@ -151,13 +195,42 @@ export default function App() {
           >
             Daily check-in
           </button>
+          <button
+            onClick={() => {
+              setScreen('home')
+              setClosetFor(visitors[0]?.dogId ?? 'samoyed')
+            }}
+          >
+            Pup Closet (double-click a pup)
+          </button>
+          <button
+            onClick={() => {
+              setScreen('home')
+              setShopOpen(true)
+            }}
+          >
+            Yard Shop (backdrops)
+          </button>
         </nav>
+        <h2>Pup style</h2>
+        <nav className="panel-row">
+          <button className={style === 'doodle' ? 'on' : ''} onClick={() => setStyle('doodle')}>
+            Doodle
+          </button>
+          <button className={style === '3d' ? 'on' : ''} onClick={() => setStyle('3d')}>
+            3D
+          </button>
+        </nav>
+        <button className="panel-reset" onClick={() => setBiscuits((b) => b + 500)}>
+          + 500 Biscuits (demo)
+        </button>
         <button className="panel-reset" onClick={reset}>
           Reset demo
         </button>
         <p className="panel-hint">
           Tip: log an expense in a <b>new category</b> (e.g. Groceries) to invite a third pup. Drag
-          pups around, tap them to chat, pull down on the yard for today’s receipt.
+          pups around, tap them to chat, <b>double-click</b> one to dress it up, pull down on the yard
+          for today’s receipt.
         </p>
       </aside>
 
@@ -171,6 +244,12 @@ export default function App() {
               todayTxs={todayTxs}
               overlay={homeOverlay}
               setOverlay={setHomeOverlay}
+              style={style}
+              setStyle={setStyle}
+              outfits={outfits}
+              backdrop={backdropById(backdropId)}
+              onOpenCloset={setClosetFor}
+              onOpenShop={() => setShopOpen(true)}
             />
           )}
           {screen === 'ledger' && <Ledger {...shared} initialTab={VIEW_SUB} />}
@@ -189,7 +268,33 @@ export default function App() {
           />
 
           <AddSheet open={addOpen} onClose={() => setAddOpen(false)} onSave={addTransaction} />
-          {arriving && <VisitModal {...arriving} onWelcome={welcomeDog} />}
+          {arriving && <VisitModal {...arriving} style={style} onWelcome={welcomeDog} />}
+          {closetFor && (
+            <Closet
+              dogId={closetFor}
+              onClose={() => setClosetFor(null)}
+              style={style}
+              outfits={outfits}
+              setOutfits={setOutfits}
+              owned={ownedItems}
+              setOwned={setOwnedItems}
+              biscuits={biscuits}
+              setBiscuits={setBiscuits}
+              flash={flash}
+            />
+          )}
+          {shopOpen && (
+            <BackdropShop
+              onClose={() => setShopOpen(false)}
+              backdrop={backdropId}
+              setBackdrop={setBackdropId}
+              owned={ownedBackdrops}
+              setOwned={setOwnedBackdrops}
+              biscuits={biscuits}
+              setBiscuits={setBiscuits}
+              flash={flash}
+            />
+          )}
           {toast && <Toast key={toast.key} msg={toast.msg} />}
         </div>
       </PhoneFrame>

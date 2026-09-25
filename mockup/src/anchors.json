@@ -1,0 +1,29 @@
+{
+  "_comment": "Where outfits attach, as fractions of each sprite image (x across, y down). head = top-centre of the crown, eyes = between the eyes, neck = collar line; *W = slot width; rot = head tilt (deg). 3D anchors are for the idle pose: other poses use sprites.json headOffset unless listed under 'poses'. items: which slot, the pivot point on the item image that sits on the anchor, size relative to the slot width, extra tilt.",
+  "3d": {
+    "samoyed": {"head": [0.76, 0.21], "headW": 0.4, "eyes": [0.78, 0.41], "eyesW": 0.3, "neck": [0.71, 0.53], "neckW": 0.4, "rot": -6, "poses": {"scratch1": {"head": [0.6, 0.18], "eyes": [0.63, 0.36], "neck": [0.63, 0.46]}, "scratch2": {"head": [0.57, 0.17], "eyes": [0.56, 0.34], "neck": [0.6, 0.46]}}},
+    "shiba": {"head": [0.73, 0.25], "headW": 0.4, "eyes": [0.77, 0.41], "eyesW": 0.31, "neck": [0.72, 0.56], "neckW": 0.38, "rot": -3, "poses": {"scratch1": {"head": [0.64, 0.2], "eyes": [0.66, 0.33], "neck": [0.66, 0.47]}, "scratch2": {"head": [0.62, 0.21], "eyes": [0.66, 0.33], "neck": [0.66, 0.46]}}},
+    "corgi": {"head": [0.74, 0.27], "headW": 0.36, "eyes": [0.76, 0.43], "eyesW": 0.3, "neck": [0.75, 0.62], "neckW": 0.34, "rot": 0, "poses": {"scratch1": {"head": [0.63, 0.22], "eyes": [0.68, 0.33], "neck": [0.7, 0.5]}, "scratch2": {"head": [0.59, 0.21], "eyes": [0.64, 0.33], "neck": [0.66, 0.47]}, "lookBack": {"hide": ["eyes"]}}},
+    "pomeranian": {"head": [0.74, 0.29], "headW": 0.4, "eyes": [0.78, 0.44], "eyesW": 0.29, "neck": [0.74, 0.62], "neckW": 0.4, "rot": -3, "poses": {"scratch1": {"head": [0.62, 0.23], "eyes": [0.66, 0.33], "neck": [0.66, 0.48]}, "scratch2": {"head": [0.59, 0.24], "eyes": [0.58, 0.36], "neck": [0.6, 0.5]}}},
+    "dachshund": {"head": [0.58, 0.3], "headW": 0.34, "eyes": [0.57, 0.49], "eyesW": 0.26, "neck": [0.57, 0.63], "neckW": 0.3, "rot": 0, "poses": {"scratch1": {"head": [0.55, 0.26], "eyes": [0.58, 0.33], "neck": [0.6, 0.46]}, "scratch2": {"head": [0.52, 0.27], "eyes": [0.56, 0.38], "neck": [0.58, 0.5]}}},
+    "pug": {"head": [0.77, 0.27], "headW": 0.44, "eyes": [0.8, 0.4], "eyesW": 0.36, "neck": [0.78, 0.56], "neckW": 0.4, "rot": -3, "poses": {"scratch1": {"head": [0.7, 0.17], "eyes": [0.73, 0.3], "neck": [0.72, 0.45]}, "scratch2": {"head": [0.68, 0.17], "eyes": [0.7, 0.28], "neck": [0.72, 0.45]}, "lookBack": {"hide": ["eyes"]}}}
+  },
+  "doodle": {
+    "samoyed": {"head": [0.46, 0.1], "headW": 0.62, "eyes": [0.46, 0.27], "eyesW": 0.42, "neck": [0.46, 0.53], "neckW": 0.66, "rot": 0},
+    "shiba": {"head": [0.69, 0.14], "headW": 0.55, "eyes": [0.715, 0.31], "eyesW": 0.36, "neck": [0.71, 0.52], "neckW": 0.58, "rot": 0},
+    "corgi": {"head": [0.8, 0.22], "headW": 0.4, "eyes": [0.83, 0.36], "eyesW": 0.3, "neck": [0.83, 0.55], "neckW": 0.34, "rot": 0},
+    "pomeranian": {"head": [0.48, 0.12], "headW": 0.6, "eyes": [0.48, 0.4], "eyesW": 0.36, "neck": [0.48, 0.58], "neckW": 0.55, "rot": 0},
+    "dachshund": {"head": [0.23, 0.22], "headW": 0.26, "eyes": [0.24, 0.34], "eyesW": 0.2, "neck": [0.3, 0.55], "neckW": 0.2, "rot": 0},
+    "pug": {"head": [0.39, 0.07], "headW": 0.62, "eyes": [0.36, 0.25], "eyesW": 0.48, "neck": [0.4, 0.46], "neckW": 0.5, "rot": 0}
+  },
+  "items": {
+    "sunglasses": {"slot": "eyes", "pivot": [0.5, 0.5], "scale": 1.25, "tilt": 0},
+    "partyhat": {"slot": "head", "pivot": [0.5, 0.93], "scale": 0.55, "tilt": 10},
+    "beanie": {"slot": "head", "pivot": [0.5, 0.7], "scale": 1.0, "tilt": 0},
+    "flowercrown": {"slot": "head", "pivot": [0.5, 0.6], "scale": 1.0, "tilt": 0},
+    "bowtie": {"slot": "neck", "pivot": [0.5, 0.5], "scale": 0.55, "tilt": 0},
+    "scarf": {"slot": "neck", "pivot": [0.5, 0.3], "scale": 1.05, "tilt": 0},
+    "crown": {"slot": "head", "pivot": [0.5, 0.9], "scale": 0.6, "tilt": 0},
+    "wizardhat": {"slot": "head", "pivot": [0.5, 0.86], "scale": 1.1, "tilt": -6}
+  }
+}

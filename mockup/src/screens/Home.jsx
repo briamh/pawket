@@ -1,17 +1,34 @@
 import { useState } from 'react'
-import { DOGS, LOCKED_DOGS, TIPS, dogImg, icon } from '../data.js'
+import { DOGS, LOCKED_DOGS, TIPS, icon } from '../data.js'
 import Receipt from '../components/Receipt.jsx'
 import Yard from '../components/Yard.jsx'
+import { pupSrc } from '../components/Pup.jsx'
 
 const SIDE_BUTTONS = [
   { id: 'checkin', icon: 'calendar', label: 'Check-in', dot: true },
   { id: 'dogex', icon: 'dogex', label: 'Dog-ex' },
-  { id: 'shop', icon: 'shop', label: 'Shop' },
-  { id: 'gift', icon: 'gift', label: 'Gifts', dot: true },
+  { id: 'shop', icon: 'shop', label: 'Shop', dot: true },
+  { id: 'closet', icon: 'clothing', label: 'Closet' },
+  { id: 'gift', icon: 'gift', label: 'Gifts' },
   { id: 'streak', icon: 'bonus', label: '365' },
 ]
 
-export default function Home({ visitors, setVisitors, todayTxs, biscuits, setBiscuits, flash, overlay, setOverlay }) {
+export default function Home({
+  visitors,
+  setVisitors,
+  todayTxs,
+  biscuits,
+  setBiscuits,
+  flash,
+  overlay,
+  setOverlay,
+  style,
+  setStyle,
+  outfits,
+  backdrop,
+  onOpenCloset,
+  onOpenShop,
+}) {
   const [tip, setTip] = useState(null)
   const seenIds = visitors.map((v) => v.dogId)
 
@@ -22,6 +39,10 @@ export default function Home({ visitors, setVisitors, todayTxs, biscuits, setBis
         setVisitors={setVisitors}
         setBiscuits={setBiscuits}
         onPull={() => setOverlay('receipt')}
+        style={style}
+        outfits={outfits}
+        backdrop={backdrop}
+        onOpenCloset={onOpenCloset}
       />
 
       {/* top-left: currency + tip pup */}
@@ -39,6 +60,7 @@ export default function Home({ visitors, setVisitors, todayTxs, biscuits, setBis
           <span>Daily tip</span>
         </button>
         {tip && <div className="tip-bubble">{tip}</div>}
+        <StyleToggle style={style} setStyle={setStyle} flash={flash} />
       </div>
 
       {/* right column of round buttons */}
@@ -47,9 +69,12 @@ export default function Home({ visitors, setVisitors, todayTxs, biscuits, setBis
           <button
             key={b.id}
             className="side-btn"
-            onClick={() =>
-              ['checkin', 'dogex'].includes(b.id) ? setOverlay(b.id) : flash(`${b.label} — coming soon`)
-            }
+            onClick={() => {
+              if (['checkin', 'dogex'].includes(b.id)) setOverlay(b.id)
+              else if (b.id === 'shop') onOpenShop()
+              else if (b.id === 'closet') onOpenCloset(visitors[0]?.dogId ?? DOGS[0].id)
+              else flash(`${b.label} — coming soon`)
+            }}
           >
             <img src={icon(b.icon)} alt="" />
             <span>{b.label}</span>
@@ -74,7 +99,7 @@ export default function Home({ visitors, setVisitors, todayTxs, biscuits, setBis
           }}
         />
       )}
-      {overlay === 'dogex' && <DogEx seenIds={seenIds} onClose={() => setOverlay(null)} />}
+      {overlay === 'dogex' && <DogEx seenIds={seenIds} style={style} onClose={() => setOverlay(null)} />}
     </div>
   )
 }
@@ -113,7 +138,29 @@ function CheckIn({ onClose, onClaim }) {
   )
 }
 
-function DogEx({ seenIds, onClose }) {
+// Switch between the hand-drawn doodle pups and the animated 3D pups.
+function StyleToggle({ style, setStyle, flash }) {
+  const choose = (s) => {
+    if (s === style) return
+    setStyle(s)
+    flash(s === '3d' ? 'Switched to 3D pups 🧸' : 'Switched to doodle pups ✏️')
+  }
+  return (
+    <div className="style-toggle" role="radiogroup" aria-label="Pup style" onPointerDown={(e) => e.stopPropagation()}>
+      {[
+        { id: 'doodle', label: 'Doodle' },
+        { id: '3d', label: '3D' },
+      ].map((o) => (
+        <button key={o.id} role="radio" aria-checked={style === o.id} className={style === o.id ? 'on' : ''} onClick={() => choose(o.id)}>
+          <span className={`st-face ${o.id}`} style={{ backgroundImage: `url(${pupSrc('samoyed', o.id)})` }} />
+          {o.label}
+        </button>
+      ))}
+    </div>
+  )
+}
+
+function DogEx({ seenIds, style, onClose }) {
   return (
     <div className="scrim" onClick={onClose}>
       <div className="modal-card dogex" onClick={(e) => e.stopPropagation()}>
@@ -125,7 +172,7 @@ function DogEx({ seenIds, onClose }) {
           {DOGS.map((d) => (
             <div key={d.id} className="dogex-cell">
               <div className="dogex-img">
-                <img src={dogImg(d.id)} alt="" />
+                <img src={pupSrc(d.id, style)} alt="" />
                 {seenIds.includes(d.id) && <span className="here">In yard</span>}
               </div>
               <b>{d.name}</b>
@@ -137,7 +184,7 @@ function DogEx({ seenIds, onClose }) {
           {LOCKED_DOGS.map((b) => (
             <div key={b} className="dogex-cell locked">
               <div className="dogex-img">
-                <img src={dogImg('samoyed')} alt="" />
+                <img src={pupSrc('samoyed', style)} alt="" />
               </div>
               <b>???</b>
               <span>Keep logging!</span>

@@ -8,6 +8,7 @@ pastel pencil art reads a little punchier on a phone screen.
 
 from pathlib import Path
 
+import numpy as np
 from PIL import Image, ImageChops, ImageDraw, ImageEnhance, ImageFilter
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -67,27 +68,32 @@ def key_soft_clouds(raw):
     return split_by_columns(white, min_gap=40)
 
 
-def cut_out_sky(scene):
+def cut_out_sky(scene, tolerance=34):
     """Make the painted sky transparent so animated sky layers can sit behind the scenery.
 
-    Sky pixels are bright and blue-leaning; flood from the top edge through them so
-    only the connected sky is removed (dark outlines and cream fences stop the fill).
+    The sky is a vertical gradient, so track its color row by row (only following
+    pixels close to the row above, so the sea or snow can't hijack the estimate),
+    mark pixels near that row color, and flood from the top edge so only the
+    connected sky is removed.
     """
     rgb = scene.convert("RGB")
     w, h = rgb.size
-    px = rgb.load()
-    is_sky = Image.new("L", (w, h), 0)
-    sp = is_sky.load()
-    for y in range(int(h * 0.62)):
-        for x in range(w):
-            r, g, b = px[x, y]
-            if min(r, g, b) > 150 and b >= r + 8 and b >= g - 4:
-                sp[x, y] = 255
+    arr = np.asarray(rgb.filter(ImageFilter.BoxBlur(2))).astype(np.float32)
+    limit = int(h * 0.62)
+    sky_color = np.median(arr[0], axis=0)
+    mask = np.zeros((h, w), np.uint8)
+    for y in range(limit):
+        dist = np.sqrt(((arr[y] - sky_color) ** 2).sum(axis=1))
+        row_sky = dist < tolerance
+        if row_sky.sum() > w * 0.02:
+            sky_color = 0.7 * sky_color + 0.3 * np.median(arr[y][dist < 12] if (dist < 12).any() else arr[y][row_sky], axis=0)
+        mask[y] = row_sky * 255
+    is_sky = Image.fromarray(mask)
     # A band of "sky" above the image connects every sky pixel touching the top edge.
     padded = Image.new("L", (w, h + 2), 255)
     padded.paste(is_sky, (0, 2))
     ImageDraw.floodfill(padded, (0, 0), 128, thresh=0)
-    sky =padded.crop((0, 2, w, h + 2)).point(lambda v: 255 if v == 128 else 0)
+    sky = padded.crop((0, 2, w, h + 2)).point(lambda v: 255 if v == 128 else 0)
     sky = sky.filter(ImageFilter.MaxFilter(3)).filter(ImageFilter.GaussianBlur(1.2))
     out = rgb.copy()
     out.putalpha(ImageChops.invert(sky))
