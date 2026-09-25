@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { DOGS, FACING } from '../data.js'
+import { DOGS } from '../data.js'
 import Pup, { allPupFrames, pupWidth } from './Pup.jsx'
 
 // World geometry (CSS px at 1x). The backdrop art is 2282x1704 @2x.
@@ -14,17 +14,18 @@ const Y_MIN = 0.6
 const Y_MAX = 0.8
 const EDGE = 56 // auto-pan zone while carrying a pup
 const DOUBLE_TAP_MS = 380
-const FRAME_MS = 140 // sprite frame rate for walk/scratch cycles
+const FRAME_MS = 125 // sprite frame rate: 4-frame walk cycle ≈ 2 steps a second
 
 const REACTIONS = ['hop', 'spin', 'wag', 'flip', 'bark']
 const PARTICLE = { hop: 'heart', spin: 'sparkle', wag: 'note', flip: 'question', bark: 'woof', perk: 'bang', plop: 'dust' }
 
 // Idle behaviours a pup picks on its own, with how often and how long.
 const BEHAVIOURS = [
-  { name: 'walk', weight: 0.46 },
-  { name: 'look', weight: 0.24, ms: 2600 },
-  { name: 'scratch', weight: 0.18, ms: 1900 },
-  { name: 'sleep', weight: 0.12, ms: 7000 },
+  { name: 'walk', weight: 0.44 },
+  { name: 'look', weight: 0.2, ms: 2600 },
+  { name: 'scratch', weight: 0.14, ms: 1900 },
+  { name: 'sit', weight: 0.12, ms: 4500 },
+  { name: 'sleep', weight: 0.1, ms: 7000 },
 ]
 
 const CLOUDS = [
@@ -46,7 +47,7 @@ const pick = (list) => {
   return list.find((b) => (r -= b.weight) < 0) ?? list[0]
 }
 
-export default function Yard({ visitors, setVisitors, setBiscuits, onPull, style, outfits, backdrop, onOpenCloset }) {
+export default function Yard({ visitors, setVisitors, setBiscuits, onPull, outfits, backdrop, onOpenCloset }) {
   const viewRef = useRef(null)
   const worldRef = useRef(null)
   const skyRef = useRef(null)
@@ -68,10 +69,8 @@ export default function Yard({ visitors, setVisitors, setBiscuits, onPull, style
   const [tick, setTick] = useState(0)
   const petted = useRef({})
 
-  // Which way a drawing faces by default (all 3D pups are rendered facing right).
-  const baseFacing = (dogId) => (style === '3d' ? 1 : FACING[dogId])
-
-  // Preload every 3D pose so switching poses never flashes.
+  // Preload every pose so switching poses never flashes.
+  // (All pup drawings face right; facing left is a mirror flip.)
   useEffect(() => {
     allPupFrames().forEach((src) => {
       const img = new Image()
@@ -186,7 +185,7 @@ export default function Yard({ visitors, setVisitors, setBiscuits, onPull, style
       const dx = (v.x - o.x) * WORLD_W
       if (Math.abs(dx) < 260 && Math.abs(v.y - o.y) < 0.2) {
         setTimeout(() => {
-          setFacing((f) => ({ ...f, [o.dogId]: Math.sign(dx) * baseFacing(o.dogId) || 1 }))
+          setFacing((f) => ({ ...f, [o.dogId]: Math.sign(dx) || 1 }))
           react(o.dogId, 'perk')
         }, 220 + Math.random() * 200)
       }
@@ -211,7 +210,7 @@ export default function Yard({ visitors, setVisitors, setBiscuits, onPull, style
     const ny = clamp(v.y + (Math.random() * 0.06 - 0.03), Y_MIN, Y_MAX)
     const ms = Math.max(900, Math.hypot((nx - v.x) * WORLD_W, (ny - v.y) * H) * 24)
     busy.current[v.dogId] = true
-    setFacing((f) => ({ ...f, [v.dogId]: Math.sign(nx - v.x) * baseFacing(v.dogId) || 1 }))
+    setFacing((f) => ({ ...f, [v.dogId]: Math.sign(nx - v.x) || 1 }))
     setWalking((w) => ({ ...w, [v.dogId]: ms }))
     setVisitors((vs) => vs.map((d) => (d.dogId === v.dogId ? { ...d, x: nx, y: ny, isNew: false } : d)))
     setTimeout(() => {
@@ -236,7 +235,7 @@ export default function Yard({ visitors, setVisitors, setBiscuits, onPull, style
       if (b.name === 'scratch') burst(v.dogId, 'scratch', 2)
     }, 2400)
     return () => clearInterval(id)
-  }, [visitors, acts, setVisitors, style])
+  }, [visitors, acts, setVisitors])
 
   // End behaviours when their time is up (and keep the Zzz's coming while asleep).
   useEffect(() => {
@@ -251,15 +250,16 @@ export default function Yard({ visitors, setVisitors, setBiscuits, onPull, style
     })
   }, [tick]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Which pose image a pup should show right now (3D pups have real poses).
+  // Which drawing a pup should show right now.
   const poseFor = (v) => {
     const act = acts[v.dogId]
     const anim = anims[v.dogId]
     if (lifted?.dogId === v.dogId) return 'lookUp'
     if (anim && Date.now() - anim.key < 900 && anim.name !== 'plop') return anim.name === 'perk' ? 'lookUp' : 'happy'
-    if (walking[v.dogId]) return tick % 2 ? 'walk1' : 'walk2'
+    if (walking[v.dogId]) return `walk${(tick % 4) + 1}`
     if (act?.name === 'scratch') return tick % 2 ? 'scratch1' : 'scratch2'
     if (act?.name === 'sleep') return 'sleep'
+    if (act?.name === 'sit') return 'sit'
     if (act?.name === 'look') {
       const phase = (Date.now() - act.t0) / act.ms
       return phase < 0.4 ? 'lookBack' : phase < 0.55 ? 'idle' : 'lookUp'
@@ -308,7 +308,7 @@ export default function Yard({ visitors, setVisitors, setBiscuits, onPull, style
     const dx = p.x - g.lastX
     g.lastX = p.x
     setLifted({ dogId: g.dogId, tilt: clamp(dx * 1.6, -14, 14) })
-    if (Math.abs(dx) > 1.5) setFacing((f) => ({ ...f, [g.dogId]: Math.sign(dx) * baseFacing(g.dogId) }))
+    if (Math.abs(dx) > 1.5) setFacing((f) => ({ ...f, [g.dogId]: Math.sign(dx) }))
     setVisitors((vs) => vs.map((d) => (d.dogId === g.dogId ? { ...d, x, y, isNew: false } : d)))
   }
 
@@ -400,7 +400,7 @@ export default function Yard({ visitors, setVisitors, setBiscuits, onPull, style
 
   return (
     <div
-      className={`yard style-${style}`}
+      className="yard"
       ref={viewRef}
       onPointerDown={onDown}
       onPointerMove={onMove}
@@ -468,7 +468,7 @@ export default function Yard({ visitors, setVisitors, setBiscuits, onPull, style
               style={{
                 left: v.x * WORLD_W,
                 top: v.y * H,
-                width: pupWidth(dog, style),
+                width: pupWidth(dog),
                 zIndex: isLifted ? 999 : Math.round(v.y * 100),
                 transition: walkMs ? `left ${walkMs}ms linear, top ${walkMs}ms linear` : 'none',
               }}
@@ -494,7 +494,7 @@ export default function Yard({ visitors, setVisitors, setBiscuits, onPull, style
                   <div className={`dog-act ${act ? `a-${act.name}` : ''}`}>
                     <div key={anim?.key} className={`dog-anim ${anim ? `r-${anim.name}` : ''}`}>
                       <div className="dog-bob" style={{ animationDelay: `${v.i * -0.7}s` }}>
-                        <Pup dogId={dog.id} style={style} pose={poseFor(v)} outfit={outfits[dog.id]} alt={dog.name} />
+                        <Pup dogId={dog.id} pose={poseFor(v)} outfit={outfits[dog.id]} alt={dog.name} />
                       </div>
                     </div>
                   </div>

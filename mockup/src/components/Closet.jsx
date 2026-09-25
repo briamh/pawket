@@ -1,12 +1,12 @@
 import { useState } from 'react'
 import { DOGS, icon } from '../data.js'
 import { ITEMS, SLOTS, itemImg } from '../catalog.js'
-import Pup from './Pup.jsx'
+import Pup, { pupWidth } from './Pup.jsx'
 
-const PREVIEW_POSES = ['idle', 'happy', 'lookUp']
+const PREVIEW_POSES = ['sit', 'happy', 'idle', 'lookUp']
 
 /** Dress-up screen: pick a pup, try on items, buy premium ones with Biscuits. */
-export default function Closet({ dogId, onClose, style, outfits, setOutfits, owned, setOwned, biscuits, setBiscuits, flash }) {
+export default function Closet({ dogId, onClose, outfits, setOutfits, owned, setOwned, biscuits, setBiscuits, flash }) {
   const [current, setCurrent] = useState(dogId)
   const [slot, setSlot] = useState('all')
   const [pose, setPose] = useState(0)
@@ -58,11 +58,11 @@ export default function Closet({ dogId, onClose, style, outfits, setOutfits, own
         <div className="closet-spot" />
         <button
           className="closet-pup"
-          style={{ width: style === '3d' ? 196 : Math.round(dog.width * 1.3) }}
+          style={{ width: Math.round(pupWidth(dog) * (PREVIEW_POSES[pose] === 'sit' ? 1.3 : 1.15)) }}
           onClick={() => setPose((p) => (p + 1) % PREVIEW_POSES.length)}
           aria-label="Change pose"
         >
-          <Pup dogId={current} style={style} pose={style === '3d' ? PREVIEW_POSES[pose] : 'idle'} outfit={outfit} alt={dog.name} />
+          <Pup dogId={current} pose={PREVIEW_POSES[pose]} outfit={outfit} alt={dog.name} />
         </button>
         <div className="closet-name">
           <b>{dog.name}</b>
@@ -81,7 +81,7 @@ export default function Closet({ dogId, onClose, style, outfits, setOutfits, own
       <div className="closet-dogs" role="tablist" aria-label="Choose a pup">
         {DOGS.map((d) => (
           <button key={d.id} className={d.id === current ? 'on' : ''} onClick={() => setCurrent(d.id)} aria-label={d.name}>
-            <Pup dogId={d.id} style={style} outfit={outfits[d.id]} />
+            <Pup dogId={d.id} pose="sit" outfit={outfits[d.id]} />
           </button>
         ))}
       </div>
@@ -105,7 +105,7 @@ export default function Closet({ dogId, onClose, style, outfits, setOutfits, own
                 onClick={() => tap(item)}
               >
                 <span className="item-art">
-                  <img src={itemImg(item.id, style)} alt="" />
+                  <img src={itemImg(item.id)} alt="" />
                 </span>
                 <span className="item-name">{item.label}</span>
                 {on ? (

@@ -1,7 +1,8 @@
 // Static content + seed data for the Pawket mockup.
 
 export const icon = (name) => `/assets/icons/${name}.webp`
-export const dogImg = (id) => `/assets/dogs/${id}.webp`
+// Portrait of a pup (its sitting pose) for cards, avatars and lists.
+export const dogImg = (id) => `/assets/pups/${id}/sit.webp`
 
 export const DOGS = [
   {
@@ -22,7 +23,7 @@ export const DOGS = [
     name: 'Bean',
     breed: 'Pug',
     rarity: 'Common',
-    width: 118,
+    width: 112,
     likes: 'Tidy notebooks, snack math, naps',
     lines: [
       'I wrote down what you spent. Neatly! Mostly.',
@@ -35,7 +36,7 @@ export const DOGS = [
     name: 'Biscuit',
     breed: 'Shiba Inu',
     rarity: 'Uncommon',
-    width: 120,
+    width: 116,
     likes: 'Saving treats for later, sunny spots',
     lines: [
       'I saved a treat for later. Very proud of myself.',
@@ -48,7 +49,7 @@ export const DOGS = [
     name: 'Waffles',
     breed: 'Corgi',
     rarity: 'Uncommon',
-    width: 132,
+    width: 120,
     likes: 'Coin pouches, zoomies, being admired',
     lines: [
       'Found a coin pouch! Is it yours? …Can I keep it?',
@@ -61,7 +62,7 @@ export const DOGS = [
     name: 'Pudding',
     breed: 'Pomeranian',
     rarity: 'Rare',
-    width: 112,
+    width: 108,
     likes: 'Bows, compliments, tiny treats',
     lines: [
       'Tiny spends add up to big fluff!',
@@ -74,7 +75,7 @@ export const DOGS = [
     name: 'Noodle',
     breed: 'Dachshund',
     rarity: 'Rare',
-    width: 150,
+    width: 136,
     likes: 'Long walks, berets, burrowing',
     lines: [
       'Long walks are free. Just saying.',
@@ -82,20 +83,23 @@ export const DOGS = [
       'Bonjour! Have you logged your croissant?',
     ],
   },
+  {
+    id: 'husky',
+    name: 'Sesame',
+    breed: 'Alaskan Husky',
+    rarity: 'Rare',
+    width: 124,
+    likes: 'Snow days, zoomies, howling along to music',
+    lines: [
+      'AWOOO! That means “nice budgeting” in husky.',
+      'I pull sleds. You pull your weight. Teamwork!',
+      'Cold nose, warm heart, full savings jar.',
+    ],
+  },
 ]
 
-// Which way each drawing faces, so pups can turn toward where they walk.
-export const FACING = {
-  samoyed: 1,
-  pug: 1,
-  shiba: 1,
-  corgi: 1,
-  pomeranian: 1,
-  dachshund: -1,
-}
-
 // Undiscovered pups shown as silhouettes in the Dog-ex.
-export const LOCKED_DOGS = ['Husky', 'Golden', 'Frenchie', 'Beagle', 'Poodle', 'Bernese']
+export const LOCKED_DOGS = ['Golden', 'Frenchie', 'Beagle', 'Poodle', 'Bernese']
 
 export const EXPENSE_CATS = [
   { id: 'food', label: 'Food', tint: 'butter' },

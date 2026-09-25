@@ -8,6 +8,7 @@ import VisitModal from './components/VisitModal.jsx'
 import Toast from './components/Toast.jsx'
 import Closet from './components/Closet.jsx'
 import BackdropShop from './components/BackdropShop.jsx'
+import Splash from './components/Splash.jsx'
 import { ITEMS, backdropById } from './catalog.js'
 import Home from './screens/Home.jsx'
 import Ledger from './screens/Ledger.jsx'
@@ -30,7 +31,6 @@ const VIEW = new URLSearchParams(window.location.search).get('view') ?? ''
 const [VIEW_SCREEN, VIEW_SUB] = VIEW.split('-')
 const initialScreen = ['ledger', 'bills', 'savings', 'me'].includes(VIEW_SCREEN) ? VIEW_SCREEN : 'home'
 const initialOverlay = ['receipt', 'checkin', 'dogex'].includes(VIEW) ? VIEW : null
-const VIEW_STYLE = new URLSearchParams(window.location.search).get('style')
 
 const FREE_ITEMS = ITEMS.filter((i) => !i.price).map((i) => i.id)
 
@@ -64,17 +64,15 @@ export default function App() {
   const [arriving, setArriving] = useState(VIEW === 'visit' ? { dog: DOGS[3], cat: 'groceries' } : null) // { dog, cat }
   const [toast, setToast] = useState(null)
   const [homeOverlay, setHomeOverlay] = useState(initialOverlay) // receipt | checkin | dogex
-  const [style, setStyle] = usePersisted('style', 'doodle') // 'doodle' | '3d'
   const [outfits, setOutfits] = usePersisted('outfits', {}) // dogId -> { head, eyes, neck }
   const [ownedItems, setOwnedItems] = usePersisted('ownedItems', FREE_ITEMS)
   const [backdropId, setBackdropId] = usePersisted('backdrop', 'garden')
   const [ownedBackdrops, setOwnedBackdrops] = usePersisted('ownedBackdrops', ['garden'])
   const [closetFor, setClosetFor] = useState(VIEW === 'closet' ? 'samoyed' : null) // dogId being dressed
   const [shopOpen, setShopOpen] = useState(VIEW === 'shop')
+  // Launch screen on first load (skipped for review deep links; ?view=loading holds it open).
+  const [splash, setSplash] = useState(!VIEW || VIEW === 'loading')
 
-  useEffect(() => {
-    if (VIEW_STYLE === '3d' || VIEW_STYLE === 'doodle') setStyle(VIEW_STYLE)
-  }, [setStyle])
 
   const flash = (msg) => {
     setToast({ msg, key: Date.now() })
@@ -170,6 +168,14 @@ export default function App() {
         </nav>
         <h2>Flows</h2>
         <nav>
+          <button
+            onClick={() => {
+              setScreen('home')
+              setSplash(true)
+            }}
+          >
+            Loading screen (replay)
+          </button>
           <button onClick={() => setAddOpen(true)}>Add transaction</button>
           <button
             onClick={() => {
@@ -212,15 +218,6 @@ export default function App() {
             Yard Shop (backdrops)
           </button>
         </nav>
-        <h2>Pup style</h2>
-        <nav className="panel-row">
-          <button className={style === 'doodle' ? 'on' : ''} onClick={() => setStyle('doodle')}>
-            Doodle
-          </button>
-          <button className={style === '3d' ? 'on' : ''} onClick={() => setStyle('3d')}>
-            3D
-          </button>
-        </nav>
         <button className="panel-reset" onClick={() => setBiscuits((b) => b + 500)}>
           + 500 Biscuits (demo)
         </button>
@@ -244,8 +241,6 @@ export default function App() {
               todayTxs={todayTxs}
               overlay={homeOverlay}
               setOverlay={setHomeOverlay}
-              style={style}
-              setStyle={setStyle}
               outfits={outfits}
               backdrop={backdropById(backdropId)}
               onOpenCloset={setClosetFor}
@@ -268,12 +263,11 @@ export default function App() {
           />
 
           <AddSheet open={addOpen} onClose={() => setAddOpen(false)} onSave={addTransaction} />
-          {arriving && <VisitModal {...arriving} style={style} onWelcome={welcomeDog} />}
+          {arriving && <VisitModal {...arriving} onWelcome={welcomeDog} />}
           {closetFor && (
             <Closet
               dogId={closetFor}
               onClose={() => setClosetFor(null)}
-              style={style}
               outfits={outfits}
               setOutfits={setOutfits}
               owned={ownedItems}
@@ -296,6 +290,13 @@ export default function App() {
             />
           )}
           {toast && <Toast key={toast.key} msg={toast.msg} />}
+          {splash && (
+            <Splash
+              backdropFile={backdropById(backdropId).file}
+              hold={VIEW === 'loading'}
+              onDone={() => setSplash(false)}
+            />
+          )}
         </div>
       </PhoneFrame>
     </div>

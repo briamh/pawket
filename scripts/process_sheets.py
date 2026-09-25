@@ -1,4 +1,4 @@
-"""Slice Higgsfield pose/item sheets (art/sheets/*.png) into transparent sprites.
+"""Slice Higgsfield sprite sheets (art/sheets/*.png) into transparent pup frames and items.
 
 Sheets are generated on a flat grey-blue background, so we key that color out
 locally (no paid background removal): pixels close to the background color that
@@ -20,10 +20,11 @@ OUT = ROOT / "mockup" / "public" / "assets"
 MANIFEST = ROOT / "mockup" / "src" / "sprites.json"
 ANCHORS = ROOT / "mockup" / "src" / "anchors.json"
 
-DOGS = ["samoyed", "shiba", "corgi", "pomeranian", "dachshund", "pug"]
-POSES = ["idle", "walk1", "walk2", "lookBack", "lookUp", "happy", "scratch1", "scratch2", "sleep"]
+DOGS = ["samoyed", "shiba", "corgi", "pomeranian", "dachshund", "pug", "husky"]
+# 4x3 doodle sheet: a 4-frame walk cycle, then idle/look/happy, then scratch/sleep/sit.
+POSES = ["walk1", "walk2", "walk3", "walk4", "idle", "lookBack", "lookUp", "happy", "scratch1", "scratch2", "sleep", "sit"]
 # Poses the generator drew facing the wrong way (everything should face right).
-MIRROR = {"dachshund": ["idle"]}
+MIRROR = {}
 ITEMS = ["sunglasses", "partyhat", "beanie", "flowercrown", "bowtie", "scarf", "crown", "wizardhat"]
 
 KEY_NEAR, KEY_FAR = 3, 12  # RGB distance: <= near is background, >= far is subject (bg is very flat)
@@ -31,7 +32,7 @@ FRAME_MAX = 560
 ITEM_MAX = 300
 
 
-def key_out(im):
+def key_out(im, near_d=KEY_NEAR, far_d=KEY_FAR):
     """Flat-background key with border flood fill and edge decontamination."""
     rgb = np.asarray(im.convert("RGB")).astype(np.float32)
     h, w, _ = rgb.shape
@@ -41,14 +42,14 @@ def key_out(im):
 
     # Only background-like pixels connected to the border are removed, so light
     # shading inside a white dog stays opaque.
-    near = Image.fromarray(((dist < KEY_FAR) * 255).astype(np.uint8))
+    near = Image.fromarray(((dist < far_d) * 255).astype(np.uint8))
     pad = Image.new("L", (w + 2, h + 2), 255)
     pad.paste(near, (1, 1))
     ImageDraw.floodfill(pad, (0, 0), 128, thresh=0)
     outside = np.asarray(pad)[1:-1, 1:-1] == 128
 
     alpha = np.ones((h, w), np.float32)
-    ramp = np.clip((dist - KEY_NEAR) / (KEY_FAR - KEY_NEAR), 0, 1)
+    ramp = np.clip((dist - near_d) / (far_d - near_d), 0, 1)
     alpha[outside] = ramp[outside]
 
     a = np.maximum(alpha, 1e-3)[..., None]
@@ -87,7 +88,27 @@ def grid_cells(sheet, rows, cols):
     return cells
 
 
-def punch(im, sat=1.12, con=1.06):
+def drop_floor_marks(frame, search=0.35, max_strip=0.1):
+    """Remove a stray pencil ground line/shadow: a thin strip below the pup, split off by empty rows."""
+    rows = (np.asarray(frame.getchannel("A")) > 60).sum(axis=1) > 3  # ignore stray specks
+    h = len(rows)
+    filled = np.flatnonzero(rows)
+    if not len(filled):
+        return frame
+    bottom = filled[-1]  # lowest real content (ignores specks)
+    gap = None
+    for y in range(bottom, int(h * (1 - search)) - 1, -1):
+        if not rows[y]:
+            gap = y
+            break
+    # only drop it if what's below the gap is a thin strip, never a paw or tail
+    if gap is None or not rows[:gap].any() or (bottom - gap) > h * max_strip:
+        return frame
+    top_part = frame.crop((0, 0, frame.width, gap))
+    return top_part.crop(top_part.getchannel("A").point(lambda v: 255 if v > 24 else 0).getbbox())
+
+
+def punch(im, sat=1.35, con=1.12):
     alpha = im.getchannel("A")
     rgb = ImageEnhance.Contrast(ImageEnhance.Color(im.convert("RGB")).enhance(sat)).enhance(con)
     rgb.putalpha(alpha)
@@ -100,10 +121,10 @@ def save(im, path):
 
 
 def process_dog(dog):
-    src = SHEETS / f"{dog}_3d.png"
+    src = SHEETS / f"{dog}.png"
     if not src.exists():
         return None
-    frames = grid_cells(key_out(Image.open(src)), 3, 3)
+    frames = [drop_floor_marks(f) for f in grid_cells(key_out(Image.open(src)), 3, 4)]
     # Shared canvas, feet on one baseline, so swapping poses never jumps.
     cw = max(f.width for f in frames)
     ch = max(f.height for f in frames)
@@ -115,17 +136,39 @@ def process_dog(dog):
         canvas = Image.new("RGBA", (cw, ch), (0, 0, 0, 0))
         canvas.paste(f, ((cw - f.width) // 2, ch - f.height), f)
         rendered[pose] = punch(canvas.resize(size, Image.LANCZOS))
-        save(rendered[pose], OUT / "dogs3d" / dog / f"{pose}.webp")
-    idle = frames[0]
+        save(rendered[pose], OUT / "pups" / dog / f"{pose}.webp")
+    idle = frames[POSES.index("idle")]
     print(f"  {dog}: {len(frames)} poses, canvas {size}")
-    anchor = json.loads(ANCHORS.read_text())["3d"][dog]
+    anchor = json.loads(ANCHORS.read_text())["dogs"].get(dog)
     return {
-        # How much of the canvas the idle pose fills, so the app can size 3D pups like doodle ones.
+        # How much of the canvas the idle pose fills, so the app can size each pup consistently.
         "aspect": round(cw / ch, 4),
         "idleWidth": round(idle.width / cw, 4),
-        # Where the head moved to in each pose, so outfits follow it.
-        "headOffset": {pose: head_offset(rendered["idle"], im, anchor) for pose, im in rendered.items()},
+        # Final outfit attachment points for every pose (see anchors.json).
+        "anchors": resolve_anchors(anchor, rendered) if anchor else {},
     }
+
+
+def resolve_anchors(anchor, rendered):
+    """Per-pose outfit anchors: hand-marked poses as-is; walk2-4 follow walk1 by template match."""
+    marked = anchor.get("poses", {})
+    out = {}
+    for pose, im in rendered.items():
+        if pose in marked and "head" in marked[pose]:
+            src, off = marked[pose], (0, 0)
+        elif pose.startswith("walk") and "walk1" in marked:
+            src = marked["walk1"]
+            off = head_offset(rendered["walk1"], im, {"head": src["head"], "headW": anchor["headW"]})
+        else:
+            src, off = anchor, head_offset(rendered["idle"], im, anchor)
+        s = src.get("s", 1)
+        out[pose] = {
+            **{slot: [round(src[slot][0] + off[0], 4), round(src[slot][1] + off[1], 4)] for slot in ("head", "eyes", "neck")},
+            **{f"{slot}W": round(anchor[f"{slot}W"] * s, 4) for slot in ("head", "eyes", "neck")},
+            "rot": src.get("rot", anchor["rot"]),
+            "hide": marked.get(pose, {}).get("hide", []),
+        }
+    return out
 
 
 def head_offset(idle, frame, anchor):
@@ -157,22 +200,24 @@ def process_items(style):
     src = SHEETS / f"items_{style}.png"
     if not src.exists():
         return
-    for name, item in zip(ITEMS, grid_cells(key_out(Image.open(src)), 2, 4)):
+    # the item sheet has paper grain, so it needs a looser key than the flat pup sheets
+    keyed = key_out(Image.open(src), 14, 46)
+    keyed.putalpha(keyed.getchannel("A").point(lambda v: 0 if v < 40 else v))
+    for name, item in zip(ITEMS, grid_cells(keyed, 2, 4)):
         item.thumbnail((ITEM_MAX, ITEM_MAX), Image.LANCZOS)
-        save(punch(item), OUT / "items" / style / f"{name}.webp")
-    print(f"  items/{style}: done")
+        save(punch(item), OUT / "items" / f"{name}.webp")
+    print("  items: done")
 
 
 def main():
-    print("3D pups")
+    print("pups")
     manifest = {"poses": POSES, "dogs": {}}
     for dog in DOGS:
         meta = process_dog(dog)
         if meta:
             manifest["dogs"][dog] = meta
     print("items")
-    for style in ("3d", "doodle"):
-        process_items(style)
+    process_items("doodle")
     MANIFEST.write_text(json.dumps(manifest, indent=2) + "\n")
     print(f"wrote {MANIFEST.relative_to(ROOT)}")
 

@@ -16,7 +16,6 @@ ART = ROOT / "art"
 OUT = ROOT / "mockup" / "public" / "assets"
 
 # Color treatment (1.0 = unchanged)
-DOG_SATURATION, DOG_CONTRAST = 1.55, 1.2
 SCENE_SATURATION, SCENE_CONTRAST = 1.3, 1.1
 SKY_SATURATION, SKY_CONTRAST = 1.2, 1.06
 
@@ -109,11 +108,7 @@ def save(im, path, max_size=None, quality=88):
 
 
 def main():
-    print("dogs")
-    for src in sorted((ART / "dogs").glob("*.png")):
-        dog = trim(punch(Image.open(src).convert("RGBA"), DOG_SATURATION, DOG_CONTRAST))
-        save(dog, OUT / "dogs" / f"{src.stem}.webp", (560, 560))
-
+    # Pups come from their animated sprite sheets: see scripts/process_sheets.py.
     print("backdrops")
     for src in sorted((ART / "backdrops").glob("*.png")):
         scene = punch(Image.open(src), SCENE_SATURATION, SCENE_CONTRAST)

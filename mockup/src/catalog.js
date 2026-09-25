@@ -18,7 +18,7 @@ export const SLOTS = [
   { id: 'neck', label: 'Neck' },
 ]
 
-export const itemImg = (id, style) => `/assets/items/${style}/${id}.webp`
+export const itemImg = (id) => `/assets/items/${id}.webp`
 
 // Sky colors sampled from each painting so the animated sky blends into it.
 export const BACKDROPS = [

@@ -552,10 +552,10 @@ img {
 @keyframes trot {
   0%,
   100% {
-    transform: translateY(0) rotate(-2deg);
+    transform: translateY(0);
   }
   50% {
-    transform: translateY(-7px) rotate(2deg);
+    transform: translateY(-3px);
   }
 }
 @keyframes dangle {
@@ -2502,46 +2502,18 @@ img {
   filter: drop-shadow(0 1px 1px rgba(62, 74, 94, 0.18));
 }
 
-/* idle behaviours — 3D pups swap real poses, doodle pups act them out */
+/* idle behaviours swap real poses; these add a little life on top */
 .dog-act {
   transform-origin: 50% 100%;
-}
-.style-doodle .a-look {
-  animation: a-look 2.6s ease-in-out;
 }
 .a-scratch {
   animation: a-scratch 0.18s linear infinite;
 }
-.style-doodle .a-scratch {
-  animation: a-scratch-doodle 0.16s linear infinite;
-}
-.style-doodle .a-sleep {
-  transform: scale(1.04, 0.9);
-  filter: saturate(0.85);
-  transition: transform 0.6s, filter 0.6s;
-}
 .a-sleep .dog-bob {
   animation: breathe 2.6s ease-in-out infinite;
 }
-.style-3d .yard-dog.walking .dog-bob {
-  animation: trot3d 0.28s ease-in-out infinite;
-}
-@keyframes a-look {
-  0%,
-  100% {
-    transform: none;
-  }
-  15%,
-  38% {
-    transform: scaleX(-1) rotate(4deg);
-  }
-  48% {
-    transform: none;
-  }
-  62%,
-  85% {
-    transform: rotate(-7deg) translateY(-3px);
-  }
+.yard-dog.walking .dog-bob {
+  animation: trot 0.5s ease-in-out infinite; /* soft body bounce on top of the walk cycle */
 }
 @keyframes a-scratch {
   0%,
@@ -2552,15 +2524,6 @@ img {
     transform: translateX(1.5px);
   }
 }
-@keyframes a-scratch-doodle {
-  0%,
-  100% {
-    transform: rotate(-3deg) translateY(1px);
-  }
-  50% {
-    transform: rotate(3deg) translateY(-1px);
-  }
-}
 @keyframes breathe {
   0%,
   100% {
@@ -2568,15 +2531,6 @@ img {
   }
   50% {
     transform: scaleY(1.035);
-  }
-}
-@keyframes trot3d {
-  0%,
-  100% {
-    transform: translateY(0);
-  }
-  50% {
-    transform: translateY(-4px);
   }
 }
 .pt-zzz {
@@ -2646,57 +2600,6 @@ img {
   100% {
     transform: translate(0, 900px) rotate(360deg);
   }
-}
-
-/* ------------------------------------------------------------------ style toggle */
-.style-toggle {
-  display: flex;
-  gap: 2px;
-  padding: 3px;
-  background: var(--paper);
-  border: 2px solid var(--ink);
-  border-radius: 22px;
-  box-shadow: var(--shadow);
-}
-.style-toggle button {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  padding: 2px 9px 2px 2px;
-  border-radius: 18px;
-  font-family: var(--font-display);
-  font-weight: 600;
-  font-size: 12px;
-  color: var(--ink-soft);
-  transition: background 0.2s, color 0.2s;
-}
-.style-toggle button.on {
-  background: var(--butter);
-  color: var(--ink);
-  box-shadow: 0 0 0 1.5px var(--ink);
-}
-.st-face {
-  width: 26px;
-  height: 26px;
-  border-radius: 50%;
-  background-color: var(--blue);
-  box-shadow: inset 0 0 0 1.5px rgba(62, 74, 94, 0.25);
-}
-/* crop each style's Samoyed to just its face */
-.st-face {
-  background-repeat: no-repeat;
-}
-.st-face.doodle {
-  background-size: 175%;
-  background-position: 47% 14%;
-}
-.st-face.\33 d {
-  background-size: 250%;
-  background-position: 86% 26%;
-}
-.style-toggle button:not(.on) .st-face {
-  filter: grayscale(0.4);
-  opacity: 0.8;
 }
 
 /* ------------------------------------------------------------------ closet + shop */
@@ -3076,9 +2979,6 @@ img {
   width: 150px;
   animation: hop 1.2s ease-in-out infinite;
 }
-.visit-pup.\33 d {
-  width: 180px;
-}
 
 .panel-row {
   flex-direction: row !important;
@@ -3086,4 +2986,129 @@ img {
 .panel-row button {
   flex: 1;
   text-align: center !important;
+}
+
+/* ------------------------------------------------------------------ launch screen */
+.splash {
+  position: absolute;
+  inset: 0;
+  z-index: 95;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  background: linear-gradient(180deg, #fffaf0 0%, var(--cream) 100%);
+  transition: opacity 0.48s ease, transform 0.48s ease;
+}
+.splash.leaving {
+  opacity: 0;
+  transform: scale(1.04);
+  pointer-events: none;
+}
+.splash-glow {
+  position: absolute;
+  top: 120px;
+  left: 50%;
+  width: 360px;
+  height: 360px;
+  margin-left: -180px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 224, 138, 0.55) 0%, rgba(255, 224, 138, 0.18) 45%, transparent 70%);
+}
+.splash-brand {
+  position: relative;
+  margin-top: 196px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  animation: splash-in 0.7s cubic-bezier(0.3, 1.3, 0.5, 1) both;
+}
+.splash-icon {
+  width: 132px;
+  height: 132px;
+  border-radius: 30px;
+  box-shadow: 0 0 0 2.5px var(--ink), 0 14px 28px -12px rgba(62, 74, 94, 0.45);
+  animation: splash-float 3.4s ease-in-out infinite;
+}
+.splash-brand h1 {
+  margin: 22px 0 0;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 46px;
+  letter-spacing: -0.01em;
+  line-height: 1;
+  color: var(--ink);
+}
+.splash-brand p {
+  margin: 6px 0 0;
+  font-family: var(--font-hand);
+  font-size: 22px;
+  color: var(--ink-soft);
+}
+.splash-trail {
+  position: absolute;
+  bottom: 118px;
+  width: 262px;
+  animation: splash-in 0.7s 0.15s cubic-bezier(0.3, 1.3, 0.5, 1) both;
+}
+.splash-track {
+  position: relative;
+  height: 70px;
+  border-bottom: 2.5px dashed rgba(62, 74, 94, 0.28);
+}
+.splash-paw {
+  position: absolute;
+  bottom: 6px;
+  width: 14px;
+  height: 14px;
+  margin-left: -7px;
+  fill: rgba(62, 74, 94, 0.12);
+  transform: rotate(90deg);
+  transition: fill 0.3s, transform 0.3s;
+}
+.splash-paw.low {
+  bottom: 1px;
+}
+.splash-paw.on {
+  fill: var(--pink-deep);
+  transform: rotate(90deg) scale(1.15);
+}
+.splash-pup {
+  position: absolute;
+  bottom: 2px;
+  width: 76px;
+  transform: translateX(-50%);
+  transition: left 0.25s linear;
+}
+.splash-pup img {
+  display: block;
+  width: 100%;
+}
+.splash-status {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 12px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ink-soft);
+}
+.splash-status b {
+  font-family: var(--font-display);
+  font-weight: 600;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+@keyframes splash-in {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+}
+@keyframes splash-float {
+  0%,
+  100% {
+    transform: translateY(0) rotate(-2deg);
+  }
+  50% {
+    transform: translateY(-6px) rotate(2deg);
+  }
 }

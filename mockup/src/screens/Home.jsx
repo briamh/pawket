@@ -1,8 +1,7 @@
 import { useState } from 'react'
-import { DOGS, LOCKED_DOGS, TIPS, icon } from '../data.js'
+import { DOGS, LOCKED_DOGS, TIPS, dogImg, icon } from '../data.js'
 import Receipt from '../components/Receipt.jsx'
 import Yard from '../components/Yard.jsx'
-import { pupSrc } from '../components/Pup.jsx'
 
 const SIDE_BUTTONS = [
   { id: 'checkin', icon: 'calendar', label: 'Check-in', dot: true },
@@ -22,8 +21,6 @@ export default function Home({
   flash,
   overlay,
   setOverlay,
-  style,
-  setStyle,
   outfits,
   backdrop,
   onOpenCloset,
@@ -39,7 +36,6 @@ export default function Home({
         setVisitors={setVisitors}
         setBiscuits={setBiscuits}
         onPull={() => setOverlay('receipt')}
-        style={style}
         outfits={outfits}
         backdrop={backdrop}
         onOpenCloset={onOpenCloset}
@@ -60,7 +56,6 @@ export default function Home({
           <span>Daily tip</span>
         </button>
         {tip && <div className="tip-bubble">{tip}</div>}
-        <StyleToggle style={style} setStyle={setStyle} flash={flash} />
       </div>
 
       {/* right column of round buttons */}
@@ -99,7 +94,7 @@ export default function Home({
           }}
         />
       )}
-      {overlay === 'dogex' && <DogEx seenIds={seenIds} style={style} onClose={() => setOverlay(null)} />}
+      {overlay === 'dogex' && <DogEx seenIds={seenIds} onClose={() => setOverlay(null)} />}
     </div>
   )
 }
@@ -138,29 +133,7 @@ function CheckIn({ onClose, onClaim }) {
   )
 }
 
-// Switch between the hand-drawn doodle pups and the animated 3D pups.
-function StyleToggle({ style, setStyle, flash }) {
-  const choose = (s) => {
-    if (s === style) return
-    setStyle(s)
-    flash(s === '3d' ? 'Switched to 3D pups 🧸' : 'Switched to doodle pups ✏️')
-  }
-  return (
-    <div className="style-toggle" role="radiogroup" aria-label="Pup style" onPointerDown={(e) => e.stopPropagation()}>
-      {[
-        { id: 'doodle', label: 'Doodle' },
-        { id: '3d', label: '3D' },
-      ].map((o) => (
-        <button key={o.id} role="radio" aria-checked={style === o.id} className={style === o.id ? 'on' : ''} onClick={() => choose(o.id)}>
-          <span className={`st-face ${o.id}`} style={{ backgroundImage: `url(${pupSrc('samoyed', o.id)})` }} />
-          {o.label}
-        </button>
-      ))}
-    </div>
-  )
-}
-
-function DogEx({ seenIds, style, onClose }) {
+function DogEx({ seenIds, onClose }) {
   return (
     <div className="scrim" onClick={onClose}>
       <div className="modal-card dogex" onClick={(e) => e.stopPropagation()}>
@@ -172,7 +145,7 @@ function DogEx({ seenIds, style, onClose }) {
           {DOGS.map((d) => (
             <div key={d.id} className="dogex-cell">
               <div className="dogex-img">
-                <img src={pupSrc(d.id, style)} alt="" />
+                <img src={dogImg(d.id)} alt="" />
                 {seenIds.includes(d.id) && <span className="here">In yard</span>}
               </div>
               <b>{d.name}</b>
@@ -184,7 +157,7 @@ function DogEx({ seenIds, style, onClose }) {
           {LOCKED_DOGS.map((b) => (
             <div key={b} className="dogex-cell locked">
               <div className="dogex-img">
-                <img src={pupSrc('samoyed', style)} alt="" />
+                <img src={dogImg('samoyed')} alt="" />
               </div>
               <b>???</b>
               <span>Keep logging!</span>

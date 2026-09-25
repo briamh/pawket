@@ -1,4 +1,4 @@
-import { ALL_CATS, icon } from '../data.js'
+import { ALL_CATS, dogImg, icon } from '../data.js'
 
 // Dog-house button: the "go back to the yard" control on every sub-screen.
 export function HomeButton({ onClick }) {
@@ -76,7 +76,7 @@ export function Bar({ value, max, color = 'var(--butter)' }) {
 export function EmptyState({ text, cta, onCta }) {
   return (
     <div className="empty">
-      <img src="/assets/dogs/pug.webp" alt="" />
+      <img src={dogImg('pug')} alt="" />
       <p>{text}</p>
       {cta && (
         <button className="btn-pink" onClick={onCta}>
