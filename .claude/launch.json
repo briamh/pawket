@@ -4,7 +4,7 @@
     {
       "name": "pawket-mockup",
       "runtimeExecutable": "npm",
-      "runtimeArgs": ["--prefix", "mockup", "run", "dev"],
+      "runtimeArgs": ["--prefix", "mockup", "run", "dev", "--", "--host"],
       "port": 5173
     }
   ]
