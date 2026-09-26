@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { dogImg, icon } from '../data.js'
 import { HomeButton } from '../components/ui.jsx'
+import { usePupStyle } from '../components/Pup.jsx'
 
 const TILES = [
   { id: 'books', label: 'Books', icon: 'notebook', tint: 'pink' },
@@ -28,6 +29,7 @@ const ROWS = [
 ]
 
 export default function Me({ txs, goHome, flash }) {
+  const style = usePupStyle()
   const [name] = useState('Pawket Pal')
   const days = new Set(txs.map((t) => t.date.slice(0, 10))).size
   const soon = (l) => () => flash(`${l} — coming soon`)
@@ -50,7 +52,7 @@ export default function Me({ txs, goHome, flash }) {
           </button>
         </div>
         <div className="avatar">
-          <img src={dogImg('samoyed')} alt="" />
+          <img src={dogImg('samoyed', style)} alt="" />
         </div>
         <div className="me-name">{name} ✎</div>
         <div className="me-stats">

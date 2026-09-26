@@ -61,3 +61,7 @@ yarn-error.log*
 # Large reference recordings (keep local only)
 *.mov
 *.mp4
+
+# Python bytecode
+__pycache__/
+*.pyc

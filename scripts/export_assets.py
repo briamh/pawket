@@ -16,6 +16,7 @@ ART = ROOT / "art"
 OUT = ROOT / "mockup" / "public" / "assets"
 
 # Color treatment (1.0 = unchanged)
+STICKER_SATURATION, STICKER_CONTRAST = 1.55, 1.2
 SCENE_SATURATION, SCENE_CONTRAST = 1.3, 1.1
 SKY_SATURATION, SKY_CONTRAST = 1.2, 1.06
 
@@ -108,7 +109,13 @@ def save(im, path, max_size=None, quality=88):
 
 
 def main():
-    # Pups come from their animated sprite sheets: see scripts/process_sheets.py.
+    # Animated pups come from their sprite sheets: see scripts/process_sheets.py.
+    # Sticker pups are the single static drawings in art/dogs.
+    print("stickers")
+    for src in sorted((ART / "dogs").glob("*.png")):
+        dog = trim(punch(Image.open(src).convert("RGBA"), STICKER_SATURATION, STICKER_CONTRAST))
+        save(dog, OUT / "stickers" / f"{src.stem}.webp", (560, 560))
+
     print("backdrops")
     for src in sorted((ART / "backdrops").glob("*.png")):
         scene = punch(Image.open(src), SCENE_SATURATION, SCENE_CONTRAST)

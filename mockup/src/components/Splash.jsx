@@ -1,15 +1,15 @@
 import { useEffect, useRef, useState } from 'react'
 import { icon } from '../data.js'
 import { ITEMS, itemImg } from '../catalog.js'
-import { allPupFrames, pupSrc } from './Pup.jsx'
+import { pupSrc, stickerSrc, styleFrames } from './Pup.jsx'
 
 const MIN_MS = 2200 // long enough to enjoy the walk, short enough not to annoy
 const LINES = ['Fluffing the pillows…', 'Filling the kibble bowls…', 'Counting Biscuits…', 'Waking up the pups…']
 const PAWS = 7
 
 // Everything the yard needs on first paint, so nothing pops in afterwards.
-const assetsToLoad = (backdropFile) => [
-  ...allPupFrames(),
+const assetsToLoad = (backdropFile, pupStyle) => [
+  ...styleFrames(pupStyle),
   `/assets/backdrops/${backdropFile}_fg.webp`,
   '/assets/sky/sun.webp',
   ...['cloud1', 'cloud2', 'cloud3', 'cloud4', 'soft1', 'soft2', 'soft3'].map((c) => `/assets/sky/${c}.webp`),
@@ -17,8 +17,8 @@ const assetsToLoad = (backdropFile) => [
   ...ITEMS.map((i) => itemImg(i.id)),
 ]
 
-/** App launch screen: preloads art while a pup walks along a paw-print path. */
-export default function Splash({ backdropFile, hold = false, onDone }) {
+/** App launch screen: preloads art while a pup walks (or hops) along a paw-print path. */
+export default function Splash({ backdropFile, pupStyle = 'sticker', hold = false, onDone }) {
   const [loaded, setLoaded] = useState(0)
   const [total, setTotal] = useState(1)
   const [elapsed, setElapsed] = useState(0)
@@ -27,7 +27,7 @@ export default function Splash({ backdropFile, hold = false, onDone }) {
   const start = useRef(performance.now())
 
   useEffect(() => {
-    const list = assetsToLoad(backdropFile)
+    const list = assetsToLoad(backdropFile, pupStyle)
     setTotal(list.length)
     let cancelled = false
     list.forEach((src) => {
@@ -38,7 +38,7 @@ export default function Splash({ backdropFile, hold = false, onDone }) {
     return () => {
       cancelled = true
     }
-  }, [backdropFile])
+  }, [backdropFile, pupStyle])
 
   useEffect(() => {
     const id = setInterval(() => {
@@ -89,8 +89,9 @@ export default function Splash({ backdropFile, hold = false, onDone }) {
               <circle cx="18.4" cy="9.6" r="2.2" />
             </svg>
           ))}
-          <div className="splash-pup" style={{ left: `${6 + progress * 86}%` }}>
-            <img src={pupSrc('samoyed', pose)} alt="" />
+          <div className={`splash-pup ${pupStyle} ${done ? 'done' : ''}`} style={{ left: `${6 + progress * 86}%` }}>
+            {/* sticker pups hop along the trail; animated pups walk it */}
+            <img src={pupStyle === 'sticker' ? stickerSrc('samoyed') : pupSrc('samoyed', pose)} alt="" />
           </div>
         </div>
         <div className="splash-status">

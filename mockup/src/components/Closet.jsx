@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { DOGS, icon } from '../data.js'
 import { ITEMS, SLOTS, itemImg } from '../catalog.js'
-import Pup, { pupWidth } from './Pup.jsx'
+import Pup, { pupWidth, usePupStyle } from './Pup.jsx'
 
 const PREVIEW_POSES = ['sit', 'happy', 'idle', 'lookUp']
 
@@ -13,6 +13,8 @@ export default function Closet({ dogId, onClose, outfits, setOutfits, owned, set
   const [shake, setShake] = useState(null)
   const outfit = outfits[current] ?? {}
   const dog = DOGS.find((d) => d.id === current)
+  const style = usePupStyle()
+  const size = style === 'sticker' ? 1.3 : PREVIEW_POSES[pose] === 'sit' ? 1.3 : 1.15
 
   const wearing = (item) => outfit[item.slot] === item.id
 
@@ -58,11 +60,14 @@ export default function Closet({ dogId, onClose, outfits, setOutfits, owned, set
         <div className="closet-spot" />
         <button
           className="closet-pup"
-          style={{ width: Math.round(pupWidth(dog) * (PREVIEW_POSES[pose] === 'sit' ? 1.3 : 1.15)) }}
+          style={{ width: Math.round(pupWidth(dog, style) * size) }}
           onClick={() => setPose((p) => (p + 1) % PREVIEW_POSES.length)}
           aria-label="Change pose"
         >
-          <Pup dogId={current} pose={PREVIEW_POSES[pose]} outfit={outfit} alt={dog.name} />
+          {/* keyed so every pose change (or tap, for stickers) plays a little bounce */}
+          <div key={pose} className="closet-bounce">
+            <Pup dogId={current} pose={PREVIEW_POSES[pose]} outfit={outfit} alt={dog.name} />
+          </div>
         </button>
         <div className="closet-name">
           <b>{dog.name}</b>

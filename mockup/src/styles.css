@@ -3112,3 +3112,292 @@ img {
     transform: translateY(-6px) rotate(2deg);
   }
 }
+
+/* ------------------------------------------------------------------ sticker pups */
+/* Sticker pups are one static drawing, so behaviours are acted out with motion. */
+.style-sticker .yard-dog.walking .dog-bob {
+  animation: trot-sticker 0.42s ease-in-out infinite;
+}
+.style-sticker .a-look {
+  animation: a-look 2.6s ease-in-out;
+}
+.style-sticker .a-scratch {
+  animation: a-scratch-sticker 0.16s linear infinite;
+}
+.style-sticker .a-sit {
+  transform: scale(1.03, 0.96);
+  transition: transform 0.4s;
+}
+.style-sticker .a-sleep {
+  transform: scale(1.04, 0.9);
+  filter: saturate(0.85);
+  transition: transform 0.6s, filter 0.6s;
+}
+@keyframes trot-sticker {
+  0%,
+  100% {
+    transform: translateY(0) rotate(-2deg);
+  }
+  50% {
+    transform: translateY(-7px) rotate(2deg);
+  }
+}
+@keyframes a-look {
+  0%,
+  100% {
+    transform: none;
+  }
+  15%,
+  38% {
+    transform: scaleX(-1) rotate(4deg);
+  }
+  48% {
+    transform: none;
+  }
+  62%,
+  85% {
+    transform: rotate(-7deg) translateY(-3px);
+  }
+}
+@keyframes a-scratch-sticker {
+  0%,
+  100% {
+    transform: rotate(-3deg) translateY(1px);
+  }
+  50% {
+    transform: rotate(3deg) translateY(-1px);
+  }
+}
+
+/* Sticker / Animated switch on the home HUD */
+.style-toggle {
+  display: flex;
+  gap: 2px;
+  padding: 3px;
+  background: var(--paper);
+  border: 2px solid var(--ink);
+  border-radius: 22px;
+  box-shadow: var(--shadow);
+}
+.style-toggle button {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 9px 2px 2px;
+  border-radius: 18px;
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 12px;
+  color: var(--ink-soft);
+  transition: background 0.2s, color 0.2s;
+}
+.style-toggle button.on {
+  background: var(--butter);
+  color: var(--ink);
+  box-shadow: 0 0 0 1.5px var(--ink);
+}
+.st-face {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background-color: var(--blue);
+  background-repeat: no-repeat;
+  box-shadow: inset 0 0 0 1.5px rgba(62, 74, 94, 0.25);
+}
+/* crop each style's Samoyed to just its face */
+.st-face.sticker {
+  background-size: 175%;
+  background-position: 47% 14%;
+}
+.st-face.animated {
+  background-size: 240%;
+  background-position: 50% 20%;
+}
+.style-toggle button:not(.on) .st-face {
+  filter: grayscale(0.4);
+  opacity: 0.8;
+}
+
+/* launch screen: a sticker pup hops the trail instead of walking it */
+.splash-pup.sticker img {
+  animation: splash-hop 0.42s ease-in-out infinite;
+  transform-origin: 50% 100%;
+}
+.splash-pup.sticker.done img {
+  animation: splash-hop 0.3s ease-in-out 2;
+}
+@keyframes splash-hop {
+  0%,
+  100% {
+    transform: translateY(0) rotate(-3deg);
+  }
+  50% {
+    transform: translateY(-8px) rotate(3deg);
+  }
+}
+
+/* closet: every tap/pose change plays a little bounce */
+.closet-bounce {
+  animation: closet-bounce 0.45s cubic-bezier(0.3, 1.6, 0.5, 1);
+  transform-origin: 50% 100%;
+}
+@keyframes closet-bounce {
+  0% {
+    transform: scale(0.94, 1.06);
+  }
+  45% {
+    transform: scale(1.05, 0.95);
+  }
+}
+
+/* ------------------------------------------------------------------ style switch loader */
+.style-switch {
+  z-index: 96;
+  animation: ss-in 0.35s ease both;
+}
+@keyframes ss-in {
+  from {
+    opacity: 0;
+  }
+}
+.style-switch .splash-glow {
+  top: 210px;
+}
+.ss-head {
+  position: relative;
+  margin-top: 132px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  animation: splash-in 0.6s cubic-bezier(0.3, 1.3, 0.5, 1) both;
+}
+.ss-kicker {
+  font-family: var(--font-hand);
+  font-size: 22px;
+  color: var(--ink-soft);
+}
+.ss-head h1 {
+  margin: 2px 0 0;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 38px;
+  line-height: 1;
+  color: var(--ink);
+}
+.ss-stage {
+  position: relative;
+  margin-top: 42px;
+  width: 200px;
+  height: 236px;
+  perspective: 900px;
+  animation: splash-in 0.6s 0.1s cubic-bezier(0.3, 1.3, 0.5, 1) both;
+}
+.ss-card {
+  position: absolute;
+  inset: 0;
+  transform-style: preserve-3d;
+  transition: transform 0.75s cubic-bezier(0.5, -0.2, 0.3, 1.3);
+  animation: ss-wobble 2.4s ease-in-out infinite;
+}
+.ss-card.flipped {
+  transform: rotateY(180deg);
+  animation: none;
+}
+@keyframes ss-wobble {
+  0%,
+  100% {
+    transform: rotate(-2.5deg) translateY(0);
+  }
+  50% {
+    transform: rotate(2.5deg) translateY(-6px);
+  }
+}
+.ss-face {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 18px;
+  border: 2.5px solid var(--ink);
+  border-radius: 30px;
+  backface-visibility: hidden;
+  box-shadow: 0 16px 30px -16px rgba(62, 74, 94, 0.5);
+  overflow: clip;
+}
+.ss-face.sticker {
+  background: radial-gradient(circle at 50% 38%, #fff 0%, var(--blue) 120%);
+}
+.ss-face.animated {
+  background: radial-gradient(circle at 50% 38%, #fff 0%, var(--mint) 120%);
+}
+.ss-face.back {
+  transform: rotateY(180deg);
+}
+.ss-face img {
+  display: block;
+  width: 100%;
+}
+.ss-face.animated img {
+  width: 128%; /* animated frames carry padding around the pup */
+  max-width: none;
+}
+.ss-sticker {
+  width: 84% !important;
+  animation: splash-hop 0.6s ease-in-out infinite;
+  transform-origin: 50% 100%;
+}
+.ss-shadow {
+  position: absolute;
+  left: 50%;
+  bottom: -26px;
+  width: 150px;
+  height: 14px;
+  margin-left: -75px;
+  border-radius: 50%;
+  background: rgba(62, 74, 94, 0.14);
+}
+.ss-spark {
+  position: absolute;
+  width: 18px;
+  height: 18px;
+  background: var(--butter);
+  clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%);
+  animation: ss-twinkle 1.6s ease-in-out infinite;
+}
+.ss-spark.s1 {
+  top: -12px;
+  left: -22px;
+}
+.ss-spark.s2 {
+  top: 40px;
+  right: -30px;
+  width: 24px;
+  height: 24px;
+  background: var(--pink);
+  animation-delay: -0.6s;
+}
+.ss-spark.s3 {
+  bottom: 18px;
+  left: -34px;
+  width: 14px;
+  height: 14px;
+  background: var(--blue);
+  animation-delay: -1.1s;
+}
+@keyframes ss-twinkle {
+  0%,
+  100% {
+    transform: scale(0.6) rotate(0deg);
+    opacity: 0.5;
+  }
+  50% {
+    transform: scale(1.1) rotate(45deg);
+    opacity: 1;
+  }
+}
+.ss-trail {
+  bottom: 110px;
+}
+.ss-track {
+  height: 28px;
+}

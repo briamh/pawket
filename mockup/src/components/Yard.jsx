@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { DOGS } from '../data.js'
-import Pup, { allPupFrames, pupWidth } from './Pup.jsx'
+import Pup, { baseFacing, pupWidth, styleFrames, usePupStyle } from './Pup.jsx'
 
 // World geometry (CSS px at 1x). The backdrop art is 2282x1704 @2x.
 const H = 852
@@ -68,15 +68,16 @@ export default function Yard({ visitors, setVisitors, setBiscuits, onPull, outfi
   const [sunSpin, setSunSpin] = useState(0)
   const [tick, setTick] = useState(0)
   const petted = useRef({})
+  const style = usePupStyle()
 
   // Preload every pose so switching poses never flashes.
-  // (All pup drawings face right; facing left is a mirror flip.)
+  // (Pups face right unless baseFacing says otherwise; facing left is a mirror flip.)
   useEffect(() => {
-    allPupFrames().forEach((src) => {
+    styleFrames(style).forEach((src) => {
       const img = new Image()
       img.src = src
     })
-  }, [])
+  }, [style])
 
   // Frame clock for walk/scratch cycles.
   useEffect(() => {
@@ -250,7 +251,7 @@ export default function Yard({ visitors, setVisitors, setBiscuits, onPull, outfi
     })
   }, [tick]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Which drawing a pup should show right now.
+  // Which drawing a pup should show right now (sticker pups act these out with CSS instead).
   const poseFor = (v) => {
     const act = acts[v.dogId]
     const anim = anims[v.dogId]
@@ -400,7 +401,7 @@ export default function Yard({ visitors, setVisitors, setBiscuits, onPull, outfi
 
   return (
     <div
-      className="yard"
+      className={`yard style-${style}`}
       ref={viewRef}
       onPointerDown={onDown}
       onPointerMove={onMove}
@@ -468,7 +469,7 @@ export default function Yard({ visitors, setVisitors, setBiscuits, onPull, outfi
               style={{
                 left: v.x * WORLD_W,
                 top: v.y * H,
-                width: pupWidth(dog),
+                width: pupWidth(dog, style),
                 zIndex: isLifted ? 999 : Math.round(v.y * 100),
                 transition: walkMs ? `left ${walkMs}ms linear, top ${walkMs}ms linear` : 'none',
               }}
@@ -490,7 +491,7 @@ export default function Yard({ visitors, setVisitors, setBiscuits, onPull, outfi
                   <Particle key={p.id} {...p} />
                 ))}
               <div className="dog-lift" style={{ '--tilt': `${isLifted ? lifted.tilt : 0}deg` }}>
-                <div className="dog-face" style={{ transform: `scaleX(${face})` }}>
+                <div className="dog-face" style={{ transform: `scaleX(${face * baseFacing(dog.id, style)})` }}>
                   <div className={`dog-act ${act ? `a-${act.name}` : ''}`}>
                     <div key={anim?.key} className={`dog-anim ${anim ? `r-${anim.name}` : ''}`}>
                       <div className="dog-bob" style={{ animationDelay: `${v.i * -0.7}s` }}>

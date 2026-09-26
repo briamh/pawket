@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { DOGS, LOCKED_DOGS, TIPS, dogImg, icon } from '../data.js'
 import Receipt from '../components/Receipt.jsx'
 import Yard from '../components/Yard.jsx'
+import { pupSrc, stickerSrc, usePupStyle } from '../components/Pup.jsx'
 
 const SIDE_BUTTONS = [
   { id: 'checkin', icon: 'calendar', label: 'Check-in', dot: true },
@@ -25,6 +26,7 @@ export default function Home({
   backdrop,
   onOpenCloset,
   onOpenShop,
+  onSwitchStyle,
 }) {
   const [tip, setTip] = useState(null)
   const seenIds = visitors.map((v) => v.dogId)
@@ -56,6 +58,7 @@ export default function Home({
           <span>Daily tip</span>
         </button>
         {tip && <div className="tip-bubble">{tip}</div>}
+        <StyleToggle onSwitch={onSwitchStyle} />
       </div>
 
       {/* right column of round buttons */}
@@ -99,6 +102,32 @@ export default function Home({
   )
 }
 
+// Sticker ↔ Animated pup switch. The app shows a short loading screen while it swaps.
+const STYLE_OPTIONS = [
+  { id: 'sticker', label: 'Sticker', face: stickerSrc('samoyed') },
+  { id: 'animated', label: 'Animated', face: pupSrc('samoyed', 'sit') },
+]
+
+function StyleToggle({ onSwitch }) {
+  const style = usePupStyle()
+  return (
+    <div className="style-toggle" role="radiogroup" aria-label="Pup style" onPointerDown={(e) => e.stopPropagation()}>
+      {STYLE_OPTIONS.map((o) => (
+        <button
+          key={o.id}
+          role="radio"
+          aria-checked={style === o.id}
+          className={style === o.id ? 'on' : ''}
+          onClick={() => style !== o.id && onSwitch(o.id)}
+        >
+          <span className={`st-face ${o.id}`} style={{ backgroundImage: `url(${o.face})` }} />
+          {o.label}
+        </button>
+      ))}
+    </div>
+  )
+}
+
 function CheckIn({ onClose, onClaim }) {
   const days = [
     { d: 'Mon', r: '🦴 10', done: true },
@@ -134,6 +163,7 @@ function CheckIn({ onClose, onClaim }) {
 }
 
 function DogEx({ seenIds, onClose }) {
+  const style = usePupStyle()
   return (
     <div className="scrim" onClick={onClose}>
       <div className="modal-card dogex" onClick={(e) => e.stopPropagation()}>
@@ -145,7 +175,7 @@ function DogEx({ seenIds, onClose }) {
           {DOGS.map((d) => (
             <div key={d.id} className="dogex-cell">
               <div className="dogex-img">
-                <img src={dogImg(d.id)} alt="" />
+                <img src={dogImg(d.id, style)} alt="" />
                 {seenIds.includes(d.id) && <span className="here">In yard</span>}
               </div>
               <b>{d.name}</b>
@@ -157,7 +187,7 @@ function DogEx({ seenIds, onClose }) {
           {LOCKED_DOGS.map((b) => (
             <div key={b} className="dogex-cell locked">
               <div className="dogex-img">
-                <img src={dogImg('samoyed')} alt="" />
+                <img src={dogImg('samoyed', style)} alt="" />
               </div>
               <b>???</b>
               <span>Keep logging!</span>

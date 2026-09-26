@@ -1,4 +1,5 @@
 import { ALL_CATS, dogImg, icon } from '../data.js'
+import { usePupStyle } from './Pup.jsx'
 
 // Dog-house button: the "go back to the yard" control on every sub-screen.
 export function HomeButton({ onClick }) {
@@ -74,9 +75,10 @@ export function Bar({ value, max, color = 'var(--butter)' }) {
 }
 
 export function EmptyState({ text, cta, onCta }) {
+  const style = usePupStyle()
   return (
     <div className="empty">
-      <img src={dogImg('pug')} alt="" />
+      <img src={dogImg('pug', style)} alt="" />
       <p>{text}</p>
       {cta && (
         <button className="btn-pink" onClick={onCta}>

@@ -1,8 +1,9 @@
 // Static content + seed data for the Pawket mockup.
 
 export const icon = (name) => `/assets/icons/${name}.webp`
-// Portrait of a pup (its sitting pose) for cards, avatars and lists.
-export const dogImg = (id) => `/assets/pups/${id}/sit.webp`
+// Portrait of a pup for cards, avatars and lists: its sticker, or its animated sitting pose.
+export const dogImg = (id, style = 'sticker') =>
+  style === 'sticker' ? `/assets/stickers/${id}.webp` : `/assets/pups/${id}/sit.webp`
 
 export const DOGS = [
   {

@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { dogImg, icon } from '../data.js'
 import { money } from '../utils.js'
 import { ScreenHeader } from '../components/ui.jsx'
+import { usePupStyle } from '../components/Pup.jsx'
 
 const TEMPLATES = [
   { id: 'free', title: 'Free Plan', desc: 'Your goal, your pace', icon: 'savings', tint: 'peach', hot: true },
@@ -11,6 +12,7 @@ const TEMPLATES = [
 ]
 
 export default function Savings({ goHome, flash }) {
+  const style = usePupStyle()
   const [plans, setPlans] = useState([
     { id: 'p1', name: 'Japan trip', dog: 'corgi', saved: 1240, goal: 3000, cadence: 'Weekly · $60' },
     { id: 'p2', name: '52-Week Challenge', dog: 'shiba', saved: 666, goal: 1378, cadence: 'Week 36 of 52' },
@@ -43,7 +45,7 @@ export default function Savings({ goHome, flash }) {
           const pct = Math.round((p.saved / p.goal) * 100)
           return (
             <section key={p.id} className="card plan">
-              <img className="plan-dog" src={dogImg(p.dog)} alt="" />
+              <img className="plan-dog" src={dogImg(p.dog, style)} alt="" />
               <div className="plan-body">
                 <div className="plan-top">
                   <b>{p.name}</b>

@@ -9,6 +9,8 @@ import Toast from './components/Toast.jsx'
 import Closet from './components/Closet.jsx'
 import BackdropShop from './components/BackdropShop.jsx'
 import Splash from './components/Splash.jsx'
+import StyleSwitch from './components/StyleSwitch.jsx'
+import { PupStyle } from './components/Pup.jsx'
 import { ITEMS, backdropById } from './catalog.js'
 import Home from './screens/Home.jsx'
 import Ledger from './screens/Ledger.jsx'
@@ -72,7 +74,14 @@ export default function App() {
   const [shopOpen, setShopOpen] = useState(VIEW === 'shop')
   // Launch screen on first load (skipped for review deep links; ?view=loading holds it open).
   const [splash, setSplash] = useState(!VIEW || VIEW === 'loading')
+  // Pup look: static 'sticker' pups (default) or hand-drawn 'animated' ones.
+  const [pupStyle, setPupStyle] = usePersisted('pupStyle', 'sticker')
+  const [switching, setSwitching] = useState(null) // { from, to } while the style loader shows
 
+  const switchStyle = (to) => {
+    if (switching || to === pupStyle) return
+    setSwitching({ from: pupStyle, to })
+  }
 
   const flash = (msg) => {
     setToast({ msg, key: Date.now() })
@@ -137,6 +146,7 @@ export default function App() {
     setOwnedBackdrops(['garden'])
     setClosetFor(null)
     setShopOpen(false)
+    setPupStyle('sticker')
   }
 
   const shared = { txs, setTxs, biscuits, setBiscuits, flash, goHome: () => setScreen('home') }
@@ -175,6 +185,14 @@ export default function App() {
             }}
           >
             Loading screen (replay)
+          </button>
+          <button
+            onClick={() => {
+              setScreen('home')
+              switchStyle(pupStyle === 'sticker' ? 'animated' : 'sticker')
+            }}
+          >
+            Pup style: {pupStyle === 'sticker' ? 'Sticker → Animated' : 'Animated → Sticker'}
           </button>
           <button onClick={() => setAddOpen(true)}>Add transaction</button>
           <button
@@ -232,72 +250,83 @@ export default function App() {
       </aside>
 
       <PhoneFrame dark={screen === 'home'}>
-        <div className="app">
-          {screen === 'home' && (
-            <Home
-              {...shared}
-              visitors={visitors}
-              setVisitors={setVisitors}
-              todayTxs={todayTxs}
-              overlay={homeOverlay}
-              setOverlay={setHomeOverlay}
-              outfits={outfits}
-              backdrop={backdropById(backdropId)}
-              onOpenCloset={setClosetFor}
-              onOpenShop={() => setShopOpen(true)}
-            />
-          )}
-          {screen === 'ledger' && <Ledger {...shared} initialTab={VIEW_SUB} />}
-          {screen === 'bills' && <Bills {...shared} />}
-          {screen === 'savings' && <Savings {...shared} />}
-          {screen === 'me' && <Me {...shared} />}
+        <PupStyle.Provider value={pupStyle}>
+          <div className="app">
+            {screen === 'home' && (
+              <Home
+                {...shared}
+                visitors={visitors}
+                setVisitors={setVisitors}
+                todayTxs={todayTxs}
+                overlay={homeOverlay}
+                setOverlay={setHomeOverlay}
+                outfits={outfits}
+                backdrop={backdropById(backdropId)}
+                onOpenCloset={setClosetFor}
+                onOpenShop={() => setShopOpen(true)}
+                onSwitchStyle={switchStyle}
+              />
+            )}
+            {screen === 'ledger' && <Ledger {...shared} initialTab={VIEW_SUB} />}
+            {screen === 'bills' && <Bills {...shared} />}
+            {screen === 'savings' && <Savings {...shared} />}
+            {screen === 'me' && <Me {...shared} />}
 
-          <TabBar
-            screen={screen}
-            onNav={(s) => {
-              setScreen(s)
-              setHomeOverlay(null)
-            }}
-            onAdd={() => setAddOpen(true)}
-            overScene={screen === 'home'}
-          />
+            <TabBar
+              screen={screen}
+              onNav={(s) => {
+                setScreen(s)
+                setHomeOverlay(null)
+              }}
+              onAdd={() => setAddOpen(true)}
+              overScene={screen === 'home'}
+            />
 
-          <AddSheet open={addOpen} onClose={() => setAddOpen(false)} onSave={addTransaction} />
-          {arriving && <VisitModal {...arriving} onWelcome={welcomeDog} />}
-          {closetFor && (
-            <Closet
-              dogId={closetFor}
-              onClose={() => setClosetFor(null)}
-              outfits={outfits}
-              setOutfits={setOutfits}
-              owned={ownedItems}
-              setOwned={setOwnedItems}
-              biscuits={biscuits}
-              setBiscuits={setBiscuits}
-              flash={flash}
-            />
-          )}
-          {shopOpen && (
-            <BackdropShop
-              onClose={() => setShopOpen(false)}
-              backdrop={backdropId}
-              setBackdrop={setBackdropId}
-              owned={ownedBackdrops}
-              setOwned={setOwnedBackdrops}
-              biscuits={biscuits}
-              setBiscuits={setBiscuits}
-              flash={flash}
-            />
-          )}
-          {toast && <Toast key={toast.key} msg={toast.msg} />}
-          {splash && (
-            <Splash
-              backdropFile={backdropById(backdropId).file}
-              hold={VIEW === 'loading'}
-              onDone={() => setSplash(false)}
-            />
-          )}
-        </div>
+            <AddSheet open={addOpen} onClose={() => setAddOpen(false)} onSave={addTransaction} />
+            {arriving && <VisitModal {...arriving} onWelcome={welcomeDog} />}
+            {closetFor && (
+              <Closet
+                dogId={closetFor}
+                onClose={() => setClosetFor(null)}
+                outfits={outfits}
+                setOutfits={setOutfits}
+                owned={ownedItems}
+                setOwned={setOwnedItems}
+                biscuits={biscuits}
+                setBiscuits={setBiscuits}
+                flash={flash}
+              />
+            )}
+            {shopOpen && (
+              <BackdropShop
+                onClose={() => setShopOpen(false)}
+                backdrop={backdropId}
+                setBackdrop={setBackdropId}
+                owned={ownedBackdrops}
+                setOwned={setOwnedBackdrops}
+                biscuits={biscuits}
+                setBiscuits={setBiscuits}
+                flash={flash}
+              />
+            )}
+            {toast && <Toast key={toast.key} msg={toast.msg} />}
+            {splash && (
+              <Splash
+                backdropFile={backdropById(backdropId).file}
+                pupStyle={pupStyle}
+                hold={VIEW === 'loading'}
+                onDone={() => setSplash(false)}
+              />
+            )}
+            {switching && (
+              <StyleSwitch
+                {...switching}
+                onSwap={() => setPupStyle(switching.to)}
+                onDone={() => setSwitching(null)}
+              />
+            )}
+          </div>
+        </PupStyle.Provider>
       </PhoneFrame>
     </div>
   )
