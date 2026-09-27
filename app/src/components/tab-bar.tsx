@@ -83,6 +83,7 @@ const styles = StyleSheet.create({
     alignItems: 'flex-start',
     paddingTop: 10,
     paddingHorizontal: 6,
+    zIndex: 10, // above the tab screens
   },
   slot: { flex: 1, alignItems: 'center', gap: 1, paddingTop: 2 },
   icon: { width: 34, height: 34 },

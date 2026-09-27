@@ -11,7 +11,9 @@
       "bundleIdentifier": "com.briamh.pawket",
       "supportsTablet": false,
       "entitlements": {
-        "com.apple.security.application-groups": ["group.com.briamh.pawket"]
+        "com.apple.security.application-groups": [
+          "group.com.briamh.pawket"
+        ]
       },
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false
@@ -41,7 +43,15 @@
         }
       ],
       "expo-sqlite",
-      "expo-font"
+      "expo-font",
+      [
+        "expo-build-properties",
+        {
+          "ios": {
+            "enableSceneSupport": true
+          }
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,

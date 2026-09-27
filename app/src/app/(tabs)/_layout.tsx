@@ -11,7 +11,9 @@ import { AddButton, TabBarShell, TabButton } from '@/components/tab-bar'
 export default function TabsLayout() {
   return (
     <Tabs style={styles.fill}>
-      <TabSlot style={styles.fill} />
+      {/* Plain views rather than native screen detaching: on the iOS 27 SDK the native
+          container kept showing the first tab after switching. */}
+      <TabSlot style={styles.fill} detachInactiveScreens={false} />
       <TabList asChild>
         <TabBarShell>
           <TabTrigger name="index" href="/" style={styles.hidden} />
