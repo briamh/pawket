@@ -2,22 +2,27 @@ import { useEffect, useState } from 'react'
 import { ACCOUNTS, EXPENSE_CATS, INCOME_CATS, icon } from '../data.js'
 import { evalExpr, money } from '../utils.js'
 import { CatBadge, ScribbleTabs } from './ui.jsx'
+import { CameraIcon, PhotoPicker, PhotoViewer } from './ReceiptPhoto.jsx'
 
 const KEYS = ['7', '8', '9', 'date', '4', '5', '6', '+', '1', '2', '3', '-', '.', '0', 'del', 'done']
 
-export default function AddSheet({ open, onClose, onSave }) {
+export default function AddSheet({ open, onClose, onSave, flash }) {
   const [type, setType] = useState('expense')
   const [cat, setCat] = useState('food')
   const [expr, setExpr] = useState('')
   const [note, setNote] = useState('')
   const [account, setAccount] = useState('credit')
   const [showAccounts, setShowAccounts] = useState(false)
+  const [receipt, setReceipt] = useState(null) // photo of the receipt, as a data URL
+  const [viewing, setViewing] = useState(false)
 
   useEffect(() => {
     if (open) {
       setExpr('')
       setNote('')
       setShowAccounts(false)
+      setReceipt(null)
+      setViewing(false)
     }
   }, [open])
 
@@ -31,7 +36,7 @@ export default function AddSheet({ open, onClose, onSave }) {
     if (k === 'done') {
       if (hasOp) return setExpr(String(Math.round(amount * 100) / 100))
       if (amount <= 0) return
-      onSave({ type, cat, amount: Math.round(amount * 100) / 100, note: note || labelFor(cat), account, date: new Date().toISOString() })
+      onSave({ type, cat, amount: Math.round(amount * 100) / 100, note: note || labelFor(cat), account, date: new Date().toISOString(), receipt })
       return
     }
     setExpr((e) => {
@@ -115,6 +120,24 @@ export default function AddSheet({ open, onClose, onSave }) {
           <button className="acct-chip" onClick={() => setShowAccounts((s) => !s)} aria-label="Choose account">
             <img src={icon(acct.icon)} alt="" />
           </button>
+          {receipt ? (
+            <button className="receipt-thumb" onClick={() => setViewing(true)} aria-label="View receipt photo">
+              <img src={receipt} alt="" />
+              <i aria-hidden>✓</i>
+            </button>
+          ) : (
+            <PhotoPicker
+              className="acct-chip camera-chip"
+              label="Add a receipt photo"
+              onPick={(src) => {
+                setReceipt(src)
+                flash?.('Receipt attached 📸')
+              }}
+              onError={flash}
+            >
+              <CameraIcon />
+            </PhotoPicker>
+          )}
           <div className="entry-field">
             <input placeholder="Add a note…" value={note} onChange={(e) => setNote(e.target.value)} />
             <span className={`entry-amount ${type}`}>{expr ? `$${expr.replace(/-/g, ' − ').replace(/\+/g, ' + ')}` : money(0)}</span>
@@ -147,6 +170,19 @@ export default function AddSheet({ open, onClose, onSave }) {
           ))}
         </div>
       </div>
+
+      {viewing && receipt && (
+        <PhotoViewer
+          src={receipt}
+          title="Receipt"
+          onClose={() => setViewing(false)}
+          onRetake={setReceipt}
+          onRemove={() => {
+            setReceipt(null)
+            setViewing(false)
+          }}
+        />
+      )}
     </div>
   )
 }

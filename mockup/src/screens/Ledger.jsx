@@ -2,11 +2,15 @@ import { useMemo, useState } from 'react'
 import { ACCOUNTS, ALL_CATS, CHART_COLORS, CHART_OTHER, icon } from '../data.js'
 import { MONTHS, WEEKDAYS, dayKey, inMonth, money, totals } from '../utils.js'
 import { Bar, CatBadge, EmptyState, ScreenHeader, Segmented } from '../components/ui.jsx'
+import { CameraIcon, PhotoPicker, PhotoViewer } from '../components/ReceiptPhoto.jsx'
 
-export default function Ledger({ txs, goHome, initialTab }) {
+export default function Ledger({ txs, setTxs, goHome, flash, initialTab }) {
   const now = new Date()
   const [ym, setYm] = useState({ y: now.getFullYear(), m: now.getMonth() })
   const [tab, setTab] = useState(['stats', 'accounts'].includes(initialTab) ? initialTab : 'records')
+  const [openId, setOpenId] = useState(null) // record whose details are showing
+  const openTx = txs.find((t) => t.id === openId)
+  const setReceipt = (id, receipt) => setTxs((all) => all.map((t) => (t.id === id ? { ...t, receipt } : t)))
 
   const monthTxs = useMemo(() => txs.filter((t) => inMonth(t.date, ym.y, ym.m)), [txs, ym])
   const shift = (n) =>
@@ -16,39 +20,51 @@ export default function Ledger({ txs, goHome, initialTab }) {
     })
 
   return (
-    <div className="page paws">
-      <ScreenHeader
-        onHome={goHome}
-        title={
-          <span className="month-picker">
-            <button onClick={() => shift(-1)} aria-label="Previous month">‹</button>
-            {MONTHS[ym.m]} {ym.y}
-            <button onClick={() => shift(1)} aria-label="Next month">›</button>
-          </span>
-        }
-        right={
-          <span className="book-chip">
-            <img src={icon('notebook')} alt="" />
-          </span>
-        }
-      />
-      <div className="page-tabs">
-        <Segmented
-          options={[
-            { value: 'records', label: 'Records' },
-            { value: 'stats', label: 'Stats' },
-            { value: 'accounts', label: 'Accounts' },
-          ]}
-          value={tab}
-          onChange={setTab}
+    <>
+      <div className="page paws">
+        <ScreenHeader
+          onHome={goHome}
+          title={
+            <span className="month-picker">
+              <button onClick={() => shift(-1)} aria-label="Previous month">‹</button>
+              {MONTHS[ym.m]} {ym.y}
+              <button onClick={() => shift(1)} aria-label="Next month">›</button>
+            </span>
+          }
+          right={
+            <span className="book-chip">
+              <img src={icon('notebook')} alt="" />
+            </span>
+          }
         />
+        <div className="page-tabs">
+          <Segmented
+            options={[
+              { value: 'records', label: 'Records' },
+              { value: 'stats', label: 'Stats' },
+              { value: 'accounts', label: 'Accounts' },
+            ]}
+            value={tab}
+            onChange={setTab}
+          />
+        </div>
+        <div className="page-body">
+          {tab === 'records' && (
+            <Records monthTxs={monthTxs} ym={ym} initialView={initialTab === 'cal' ? 'cal' : 'list'} onOpen={setOpenId} />
+          )}
+          {tab === 'stats' && <Stats monthTxs={monthTxs} ym={ym} />}
+          {tab === 'accounts' && <Accounts txs={txs} />}
+        </div>
       </div>
-      <div className="page-body">
-        {tab === 'records' && <Records monthTxs={monthTxs} ym={ym} initialView={initialTab === 'cal' ? 'cal' : 'list'} />}
-        {tab === 'stats' && <Stats monthTxs={monthTxs} ym={ym} />}
-        {tab === 'accounts' && <Accounts txs={txs} />}
-      </div>
-    </div>
+      {openTx && (
+        <TxDetail
+          tx={openTx}
+          onClose={() => setOpenId(null)}
+          setReceipt={(receipt) => setReceipt(openTx.id, receipt)}
+          flash={flash}
+        />
+      )}
+    </>
   )
 }
 
@@ -83,7 +99,7 @@ function MonthSummary({ monthTxs, budget = 2500 }) {
   )
 }
 
-function Records({ monthTxs, ym, initialView }) {
+function Records({ monthTxs, ym, initialView, onOpen }) {
   const [view, setView] = useState(initialView)
   const groups = useMemo(() => {
     const g = {}
@@ -129,23 +145,97 @@ function Records({ monthTxs, ym, initialView }) {
                 </span>
               </div>
               {list.map((t) => (
-                <div key={t.id} className="tx-row">
+                <button key={t.id} className="tx-row" onClick={() => onOpen(t.id)}>
                   <CatBadge cat={t.cat} size={40} />
                   <div className="tx-mid">
-                    <b>{ALL_CATS[t.cat].label}</b>
+                    <b>
+                      {ALL_CATS[t.cat].label}
+                      {t.receipt && (
+                        <span className="tx-receipt" aria-label="Has receipt photo">
+                          <CameraIcon size={13} />
+                        </span>
+                      )}
+                    </b>
                     <span>{t.note}</span>
                   </div>
                   <span className={`tx-amt ${t.type}`}>
                     {t.type === 'expense' ? '−' : '+'}
                     {money(t.amount)}
                   </span>
-                </div>
+                </button>
               ))}
             </section>
           )
         })
       )}
     </>
+  )
+}
+
+/** One record's details, with its receipt photo (or a button to add one). */
+function TxDetail({ tx, onClose, setReceipt, flash }) {
+  const [viewing, setViewing] = useState(false)
+  const d = new Date(tx.date)
+  const acct = ACCOUNTS.find((a) => a.id === tx.account)
+  const attach = (src) => {
+    setReceipt(src)
+    flash?.(tx.receipt ? 'Receipt photo replaced 📸' : 'Receipt attached 📸')
+  }
+
+  return (
+    <div className="scrim" onClick={onClose}>
+      <div className="modal-card tx-detail" onClick={(e) => e.stopPropagation()}>
+        <button className="icon-btn tx-detail-close" onClick={onClose} aria-label="Close">
+          <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden>
+            <path d="M6 6l12 12M18 6 6 18" stroke="var(--ink)" strokeWidth="2.6" strokeLinecap="round" />
+          </svg>
+        </button>
+        <CatBadge cat={tx.cat} size={56} />
+        <b className="tx-detail-cat">{ALL_CATS[tx.cat].label}</b>
+        <span className={`tx-detail-amt ${tx.type}`}>
+          {tx.type === 'expense' ? '−' : '+'}
+          {money(tx.amount)}
+        </span>
+        <dl className="tx-detail-facts">
+          <dt>Note</dt>
+          <dd>{tx.note}</dd>
+          <dt>Date</dt>
+          <dd>
+            {WEEKDAYS[d.getDay()]}, {MONTHS[d.getMonth()].slice(0, 3)} {d.getDate()} ·{' '}
+            {d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}
+          </dd>
+          <dt>{tx.type === 'expense' ? 'Paid with' : 'Into'}</dt>
+          <dd>{acct?.label ?? '—'}</dd>
+        </dl>
+
+        {tx.receipt ? (
+          <button className="tx-detail-photo" onClick={() => setViewing(true)} aria-label="Open receipt photo">
+            <img src={tx.receipt} alt="Receipt" />
+            <span>Tap to view receipt</span>
+          </button>
+        ) : (
+          <PhotoPicker className="tx-detail-add" placement="up" label="Add a receipt photo" onPick={attach} onError={flash}>
+            <CameraIcon size={20} /> Add receipt photo
+          </PhotoPicker>
+        )}
+      </div>
+
+      {viewing && tx.receipt && (
+        <div onClick={(e) => e.stopPropagation()}>
+          <PhotoViewer
+            src={tx.receipt}
+            title={tx.note}
+            onClose={() => setViewing(false)}
+            onRetake={attach}
+            onRemove={() => {
+              setReceipt(null)
+              setViewing(false)
+              flash?.('Receipt photo removed')
+            }}
+          />
+        </div>
+      )}
+    </div>
   )
 }
 

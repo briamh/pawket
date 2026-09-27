@@ -282,7 +282,7 @@ export default function App() {
               overScene={screen === 'home'}
             />
 
-            <AddSheet open={addOpen} onClose={() => setAddOpen(false)} onSave={addTransaction} />
+            <AddSheet open={addOpen} onClose={() => setAddOpen(false)} onSave={addTransaction} flash={flash} />
             {arriving && <VisitModal {...arriving} onWelcome={welcomeDog} />}
             {closetFor && (
               <Closet

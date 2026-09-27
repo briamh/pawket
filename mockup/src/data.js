@@ -1,5 +1,7 @@
 // Static content + seed data for the Pawket mockup.
 
+import { SAMPLE_RECEIPTS } from './sampleReceipts.js'
+
 export const icon = (name) => `/assets/icons/${name}.webp`
 // Portrait of a pup for cards, avatars and lists: its sticker, or its animated sitting pose.
 export const dogImg = (id, style = 'sticker') =>
@@ -168,7 +170,7 @@ const tx = (daysAgo, type, cat, amount, note, account = 'debit', hour) => ({
 
 export function seedTransactions() {
   seq = 0
-  return [
+  return withSampleReceipts([
     tx(0, 'expense', 'coffee', 5.25, 'Oat latte', 'credit', 9),
     tx(0, 'expense', 'food', 14.8, 'Ramen lunch', 'credit', 13),
     tx(1, 'expense', 'groceries', 62.4, 'Weekly groceries'),
@@ -203,8 +205,12 @@ export function seedTransactions() {
     tx(70, 'expense', 'groceries', 198.1, 'Groceries (month)'),
     tx(75, 'expense', 'food', 150.25, 'Eating out (month)'),
     tx(78, 'income', 'bonus', 500, 'Summer bonus'),
-  ]
+  ])
 }
+
+// A few seed entries come with a demo receipt photo.
+const withSampleReceipts = (list) =>
+  list.map((t) => (SAMPLE_RECEIPTS[t.note] ? { ...t, receipt: SAMPLE_RECEIPTS[t.note] } : t))
 
 // The two pups already in the yard today (from today's coffee + food entries).
 // x is a fraction of the (scrollable) yard width, y a fraction of its height.
