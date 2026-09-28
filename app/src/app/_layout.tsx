@@ -3,12 +3,15 @@ import { Gaegu_400Regular, Gaegu_700Bold } from '@expo-google-fonts/gaegu'
 import { Nunito_600SemiBold, Nunito_700Bold, Nunito_800ExtraBold } from '@expo-google-fonts/nunito'
 import { useFonts } from 'expo-font'
 import { Stack } from 'expo-router'
+import { SQLiteProvider } from 'expo-sqlite'
 import * as SplashScreen from 'expo-splash-screen'
 import { StatusBar } from 'expo-status-bar'
 import { useEffect } from 'react'
 import { GestureHandlerRootView } from 'react-native-gesture-handler'
 
-import { SessionProvider } from '@/lib/session'
+import { migrate } from '@/db/schema'
+import { SyncProvider } from '@/db/sync'
+import { SessionProvider, useSession } from '@/lib/session'
 import { colors } from '@/theme'
 
 SplashScreen.preventAutoHideAsync()
@@ -34,13 +37,25 @@ export default function RootLayout() {
 
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
-      <SessionProvider>
-        <StatusBar style="dark" />
-        <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.paper } }}>
-          <Stack.Screen name="(tabs)" />
-          <Stack.Screen name="add" options={{ presentation: 'modal' }} />
-        </Stack>
-      </SessionProvider>
+      <SQLiteProvider databaseName="pawket.db" onInit={migrate}>
+        <SessionProvider>
+          <SyncForSession>
+            <StatusBar style="dark" />
+            <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.paper } }}>
+              <Stack.Screen name="(tabs)" />
+              <Stack.Screen name="add" options={{ presentation: 'modal' }} />
+              <Stack.Screen name="categories" options={{ presentation: 'modal' }} />
+              <Stack.Screen name="category" options={{ presentation: 'modal' }} />
+            </Stack>
+          </SyncForSession>
+        </SessionProvider>
+      </SQLiteProvider>
     </GestureHandlerRootView>
   )
+}
+
+/** Syncs the phone's ledger for whoever is signed in. */
+function SyncForSession({ children }: { children: React.ReactNode }) {
+  const session = useSession()
+  return <SyncProvider userId={session.status === 'ready' ? session.session.user.id : null}>{children}</SyncProvider>
 }

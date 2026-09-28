@@ -3,23 +3,32 @@ import { StyleSheet, View } from 'react-native'
 
 import { Page } from '@/components/page'
 import { Card, ScreenHeader, T } from '@/components/ui'
+import { useSync } from '@/db/sync'
+import { useLiveQuery } from '@/db/use-live-query'
 import { icons, stickers } from '@/lib/art'
-import { useCategories, useWallet } from '@/lib/queries'
+import { useWallet } from '@/lib/queries'
 import { useSession } from '@/lib/session'
 import { border, colors, radius } from '@/theme'
 
 export default function Me() {
   const session = useSession()
   const wallet = useWallet()
-  const categories = useCategories()
+  const sync = useSync()
+  const categoryCount = useLiveQuery('catcount', ['categories'], async (db) =>
+    (await db.getFirstAsync<{ n: number }>('select count(*) as n from categories where deleted_at is null'))?.n ?? 0,
+  ).data
   const user = session.status === 'ready' ? session.session.user : null
 
   const cloud =
-    session.status === 'loading'
+    session.status === 'loading' || (sync.status === 'syncing' && !sync.lastSyncedAt)
       ? { label: 'Connecting…', tone: colors.butterDeep }
-      : session.status === 'error'
-        ? { label: 'Offline', tone: colors.neg }
-        : { label: 'Synced', tone: colors.mintDeep }
+      : session.status === 'error' || sync.status === 'offline'
+        ? { label: sync.pending ? `Offline · ${sync.pending} waiting` : 'Offline', tone: colors.butterDeep }
+        : sync.status === 'error'
+          ? { label: 'Sync problem', tone: colors.neg }
+          : sync.pending
+            ? { label: `${sync.pending} waiting`, tone: colors.butterDeep }
+            : { label: `Synced${sync.lastSyncedAt ? ` · ${ago(sync.lastSyncedAt)}` : ''}`, tone: colors.mintDeep }
 
   return (
     <Page header={<ScreenHeader title="Me" />}>
@@ -42,14 +51,15 @@ export default function Me() {
           <T variant="bodyBold">{wallet.data?.biscuits ?? '…'}</T>
         </Row>
         <Row icon="notebook" label="Categories">
-          <T variant="bodyBold">{categories.data ? categories.data.length : '…'}</T>
+          <T variant="bodyBold">{categoryCount ?? '…'}</T>
         </Row>
       </Card>
 
-      {session.status === 'error' && (
+      {(session.status === 'error' || sync.status === 'error') && (
         <Card style={styles.warn}>
           <T variant="bodyBold">Can’t reach Pawket’s cloud</T>
-          <T variant="small">{session.message}</T>
+          <T variant="small">{session.status === 'error' ? session.message : sync.error}</T>
+          <T variant="small">Your entries are safe on this phone and will upload once it works again.</T>
         </Card>
       )}
       {user && (
@@ -59,6 +69,14 @@ export default function Me() {
       )}
     </Page>
   )
+}
+
+/** "just now", "5 min ago", "2 h ago". */
+function ago(iso: string) {
+  const mins = Math.round((Date.now() - Date.parse(iso)) / 60000)
+  if (mins < 1) return 'just now'
+  if (mins < 60) return `${mins} min ago`
+  return `${Math.round(mins / 60)} h ago`
 }
 
 function Row({ icon, label, children }: { icon: keyof typeof icons; label: string; children: React.ReactNode }) {

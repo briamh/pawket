@@ -102,6 +102,16 @@ export function ScribbleTabs<V extends string>({
   )
 }
 
+/** Thin rounded progress bar. */
+export function Bar({ value, max, color }: { value: number; max: number; color: string }) {
+  const pct = max > 0 ? Math.min(100, (value / max) * 100) : 0
+  return (
+    <View style={styles.bar}>
+      <View style={[styles.barFill, { width: `${pct}%`, backgroundColor: color }]} />
+    </View>
+  )
+}
+
 const textStyles = StyleSheet.create({
   display: { fontFamily: fonts.displayBold, fontSize: 30 },
   title: { fontFamily: fonts.display, fontSize: 18 },
@@ -156,4 +166,6 @@ const styles = StyleSheet.create({
   emptyDog: { width: 120, height: 120, opacity: 0.9 },
   emptyText: { color: colors.inkSoft, textAlign: 'center', maxWidth: 260 },
   scribbleRow: { flexDirection: 'row', gap: 24, alignItems: 'flex-start' },
+  bar: { flex: 1, height: 9, borderRadius: 6, backgroundColor: colors.cream, overflow: 'hidden' },
+  barFill: { height: '100%', borderRadius: 6 },
 })

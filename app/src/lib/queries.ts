@@ -36,15 +36,3 @@ export function useWallet() {
     [userId],
   )
 }
-
-export function useCategories() {
-  const s = useSession()
-  const userId = s.status === 'ready' ? s.session.user.id : null
-  return useQuery<Tables<'categories'>[]>(
-    () =>
-      userId
-        ? supabase.from('categories').select('*').eq('hidden', false).order('type').order('sort_order')
-        : Promise.resolve({ data: null, error: null }),
-    [userId],
-  )
-}
