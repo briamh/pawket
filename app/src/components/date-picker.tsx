@@ -28,24 +28,26 @@ export function shortDay(d: Date) {
   return `${MONTHS[d.getMonth()].slice(0, 3)} ${d.getDate()}`
 }
 
-/** A small month calendar in a pop-up card. Future days can't be picked. */
+/** A small month calendar in a pop-up card. Future days can't be picked unless `allowFuture`. */
 export function DatePicker({
   visible,
   value,
   onChange,
   onClose,
+  allowFuture = false,
 }: {
   visible: boolean
   value: Date
   onChange: (d: Date) => void
   onClose: () => void
+  allowFuture?: boolean
 }) {
   const [view, setView] = useState({ y: value.getFullYear(), m: value.getMonth() })
   const today = new Date()
   const first = new Date(view.y, view.m, 1).getDay()
   const days = new Date(view.y, view.m + 1, 0).getDate()
   const cells = [...Array(first).fill(null), ...Array.from({ length: days }, (_, i) => i + 1)]
-  const atThisMonth = view.y === today.getFullYear() && view.m === today.getMonth()
+  const atThisMonth = !allowFuture && view.y === today.getFullYear() && view.m === today.getMonth()
 
   const pick = (d: Date) => {
     onChange(onDay(d, value))
@@ -82,7 +84,7 @@ export function DatePicker({
             {cells.map((d, i) => {
               if (!d) return <View key={`b${i}`} style={styles.cell} />
               const date = new Date(view.y, view.m, d)
-              const future = date > today && !sameDay(date, today)
+              const future = !allowFuture && date > today && !sameDay(date, today)
               const selected = sameDay(date, value)
               const isToday = sameDay(date, today)
               return (

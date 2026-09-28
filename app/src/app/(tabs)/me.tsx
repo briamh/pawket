@@ -1,5 +1,6 @@
 import { Image } from 'expo-image'
-import { StyleSheet, View } from 'react-native'
+import { router } from 'expo-router'
+import { Pressable, StyleSheet, View } from 'react-native'
 
 import { Page } from '@/components/page'
 import { Card, ScreenHeader, T } from '@/components/ui'
@@ -55,6 +56,12 @@ export default function Me() {
         </Row>
       </Card>
 
+      <Card style={styles.rows}>
+        <LinkRow icon="savings" label="Budgets" onPress={() => router.push('/budgets')} />
+        <LinkRow icon="refund" label="Repeating entries" onPress={() => router.push('/recurring')} />
+        <LinkRow icon="notebook" label="Categories" onPress={() => router.push('/categories')} />
+      </Card>
+
       {(session.status === 'error' || sync.status === 'error') && (
         <Card style={styles.warn}>
           <T variant="bodyBold">Can’t reach Pawket’s cloud</T>
@@ -77,6 +84,16 @@ function ago(iso: string) {
   if (mins < 1) return 'just now'
   if (mins < 60) return `${mins} min ago`
   return `${Math.round(mins / 60)} h ago`
+}
+
+function LinkRow({ icon, label, onPress }: { icon: keyof typeof icons; label: string; onPress: () => void }) {
+  return (
+    <Pressable onPress={onPress} accessibilityRole="button" style={({ pressed }) => [styles.row, pressed && { opacity: 0.6 }]}>
+      <Image source={icons[icon]} style={styles.rowIcon} contentFit="contain" />
+      <T style={{ flex: 1 }}>{label}</T>
+      <T style={{ color: colors.muted, fontSize: 20 }}>›</T>
+    </Pressable>
+  )
 }
 
 function Row({ icon, label, children }: { icon: keyof typeof icons; label: string; children: React.ReactNode }) {

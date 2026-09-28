@@ -5,6 +5,7 @@ import { AppState } from 'react-native'
 import { supabase } from '@/lib/supabase'
 
 import { notifyTablesChanged } from './events'
+import { generateDueEntries } from './recurring'
 import { BOOLEAN_COLUMNS, SYNCED_TABLES, type SyncedTable } from './schema'
 import { setSyncHandler } from './sync-signal'
 
@@ -18,9 +19,25 @@ const COLUMNS: Record<SyncedTable, string[]> = {
   books: ['id', 'user_id', 'name', 'icon', 'is_default', 'created_at', 'updated_at', 'deleted_at'],
   accounts: ['id', 'user_id', 'name', 'kind', 'icon', 'starting_balance_cents', 'sort_order', 'archived', 'created_at', 'updated_at', 'deleted_at'],
   categories: ['id', 'user_id', 'type', 'key', 'name', 'icon', 'tint', 'sort_order', 'hidden', 'created_at', 'updated_at', 'deleted_at'],
+  recurring: [
+    'id', 'user_id', 'book_id', 'category_id', 'account_id', 'type', 'amount_cents', 'note', 'frequency',
+    'start_date', 'next_date', 'end_date', 'paused', 'created_at', 'updated_at', 'deleted_at',
+  ],
   entries: [
     'id', 'user_id', 'book_id', 'category_id', 'account_id', 'type', 'amount_cents', 'note',
-    'occurred_at', 'receipt_path', 'created_at', 'updated_at', 'deleted_at',
+    'occurred_at', 'receipt_path', 'recurring_id', 'created_at', 'updated_at', 'deleted_at',
+  ],
+  budgets: ['id', 'user_id', 'category_id', 'amount_cents', 'created_at', 'updated_at', 'deleted_at'],
+  transfers: [
+    'id', 'user_id', 'from_account_id', 'to_account_id', 'amount_cents', 'note', 'occurred_at',
+    'created_at', 'updated_at', 'deleted_at',
+  ],
+  savings_plans: [
+    'id', 'user_id', 'name', 'kind', 'goal_cents', 'step_cents', 'start_date', 'dog', 'archived',
+    'created_at', 'updated_at', 'deleted_at',
+  ],
+  savings_deposits: [
+    'id', 'user_id', 'plan_id', 'amount_cents', 'slot', 'note', 'occurred_at', 'created_at', 'updated_at', 'deleted_at',
   ],
 }
 const PAGE = 1000
@@ -186,6 +203,9 @@ export function SyncProvider({ userId, children }: { userId: string | null; chil
         await claimForUser(db, userId)
         await push(db)
         await pull(db)
+        // Repeating entries are created after a pull, so deletions made on other
+        // devices are known first; anything new gets uploaded on the next pass.
+        if (await generateDueEntries(db)) again.current = true
       } while (again.current)
       const at = new Date().toISOString()
       await setMeta(db, 'last_synced_at', at)

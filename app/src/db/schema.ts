@@ -72,6 +72,81 @@ const MIGRATIONS: string[] = [
     primary key (tbl, row_id)
   );
   `,
+  // v2: money features (mirrors supabase/migrations/20260928160000_money_features.sql)
+  `
+  alter table entries add column recurring_id text;
+
+  create table recurring (
+    id text primary key not null,
+    user_id text not null,
+    book_id text not null,
+    category_id text not null,
+    account_id text,
+    type text not null,
+    amount_cents integer not null,
+    note text not null default '',
+    frequency text not null,
+    start_date text not null,
+    next_date text not null,
+    end_date text,
+    paused integer not null default 0,
+    created_at text not null,
+    updated_at text not null,
+    deleted_at text
+  );
+
+  create table budgets (
+    id text primary key not null,
+    user_id text not null,
+    category_id text,
+    amount_cents integer not null,
+    created_at text not null,
+    updated_at text not null,
+    deleted_at text
+  );
+
+  create table transfers (
+    id text primary key not null,
+    user_id text not null,
+    from_account_id text not null,
+    to_account_id text not null,
+    amount_cents integer not null,
+    note text not null default '',
+    occurred_at text not null,
+    created_at text not null,
+    updated_at text not null,
+    deleted_at text
+  );
+
+  create table savings_plans (
+    id text primary key not null,
+    user_id text not null,
+    name text not null,
+    kind text not null,
+    goal_cents integer not null,
+    step_cents integer not null default 100,
+    start_date text not null,
+    dog text not null default 'corgi',
+    archived integer not null default 0,
+    created_at text not null,
+    updated_at text not null,
+    deleted_at text
+  );
+
+  create table savings_deposits (
+    id text primary key not null,
+    user_id text not null,
+    plan_id text not null,
+    amount_cents integer not null,
+    slot integer,
+    note text not null default '',
+    occurred_at text not null,
+    created_at text not null,
+    updated_at text not null,
+    deleted_at text
+  );
+  create index savings_deposits_plan on savings_deposits (plan_id);
+  `,
 ]
 
 export async function migrate(db: SQLiteDatabase) {
@@ -87,7 +162,18 @@ export async function migrate(db: SQLiteDatabase) {
   }
 }
 
-export const SYNCED_TABLES = ['books', 'accounts', 'categories', 'entries'] as const
+// Upload order matters: parents before the rows that point at them.
+export const SYNCED_TABLES = [
+  'books',
+  'accounts',
+  'categories',
+  'recurring',
+  'entries',
+  'budgets',
+  'transfers',
+  'savings_plans',
+  'savings_deposits',
+] as const
 export type SyncedTable = (typeof SYNCED_TABLES)[number]
 
 // Which columns are 0/1 locally but true/false in Postgres.
@@ -95,5 +181,10 @@ export const BOOLEAN_COLUMNS: Record<SyncedTable, string[]> = {
   books: ['is_default'],
   accounts: ['archived'],
   categories: ['hidden'],
+  recurring: ['paused'],
   entries: [],
+  budgets: [],
+  transfers: [],
+  savings_plans: ['archived'],
+  savings_deposits: [],
 }

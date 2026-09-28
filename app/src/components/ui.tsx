@@ -1,7 +1,7 @@
 import { Image } from 'expo-image'
 import { router } from 'expo-router'
 import type { ReactNode } from 'react'
-import { Pressable, StyleSheet, Text, View, type TextProps, type ViewStyle } from 'react-native'
+import { Pressable, StyleSheet, Text, View, type StyleProp, type TextProps, type ViewStyle } from 'react-native'
 import Svg, { Path } from 'react-native-svg'
 
 import { icons, stickers, type DogId, type IconName } from '@/lib/art'
@@ -37,7 +37,7 @@ export function ScreenHeader({ title, right }: { title: ReactNode; right?: React
   )
 }
 
-export function Card({ children, style }: { children: ReactNode; style?: ViewStyle }) {
+export function Card({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
   return <View style={[styles.card, style]}>{children}</View>
 }
 
@@ -166,6 +166,7 @@ const styles = StyleSheet.create({
   emptyDog: { width: 120, height: 120, opacity: 0.9 },
   emptyText: { color: colors.inkSoft, textAlign: 'center', maxWidth: 260 },
   scribbleRow: { flexDirection: 'row', gap: 24, alignItems: 'flex-start' },
-  bar: { flex: 1, height: 9, borderRadius: 6, backgroundColor: colors.cream, overflow: 'hidden' },
+  // flexGrow (not flex: 1) so the bar fills a row but keeps its height in a column
+  bar: { flexGrow: 1, flexShrink: 1, height: 9, borderRadius: 6, backgroundColor: colors.cream, overflow: 'hidden' },
   barFill: { height: '100%', borderRadius: 6 },
 })

@@ -21,6 +21,7 @@ export type Database = {
         Row: {
           archived: boolean
           created_at: string
+          deleted_at: string | null
           icon: string
           id: string
           kind: string
@@ -33,6 +34,7 @@ export type Database = {
         Insert: {
           archived?: boolean
           created_at?: string
+          deleted_at?: string | null
           icon: string
           id?: string
           kind: string
@@ -45,6 +47,7 @@ export type Database = {
         Update: {
           archived?: boolean
           created_at?: string
+          deleted_at?: string | null
           icon?: string
           id?: string
           kind?: string
@@ -59,6 +62,7 @@ export type Database = {
       books: {
         Row: {
           created_at: string
+          deleted_at: string | null
           icon: string
           id: string
           is_default: boolean
@@ -68,6 +72,7 @@ export type Database = {
         }
         Insert: {
           created_at?: string
+          deleted_at?: string | null
           icon?: string
           id?: string
           is_default?: boolean
@@ -77,6 +82,7 @@ export type Database = {
         }
         Update: {
           created_at?: string
+          deleted_at?: string | null
           icon?: string
           id?: string
           is_default?: boolean
@@ -86,9 +92,48 @@ export type Database = {
         }
         Relationships: []
       }
+      budgets: {
+        Row: {
+          amount_cents: number
+          category_id: string | null
+          created_at: string
+          deleted_at: string | null
+          id: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          amount_cents: number
+          category_id?: string | null
+          created_at?: string
+          deleted_at?: string | null
+          id?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Update: {
+          amount_cents?: number
+          category_id?: string | null
+          created_at?: string
+          deleted_at?: string | null
+          id?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "budgets_user_id_category_id_fkey"
+            columns: ["user_id", "category_id"]
+            isOneToOne: false
+            referencedRelation: "categories"
+            referencedColumns: ["user_id", "id"]
+          },
+        ]
+      }
       categories: {
         Row: {
           created_at: string
+          deleted_at: string | null
           hidden: boolean
           icon: string
           id: string
@@ -102,6 +147,7 @@ export type Database = {
         }
         Insert: {
           created_at?: string
+          deleted_at?: string | null
           hidden?: boolean
           icon: string
           id?: string
@@ -115,6 +161,7 @@ export type Database = {
         }
         Update: {
           created_at?: string
+          deleted_at?: string | null
           hidden?: boolean
           icon?: string
           id?: string
@@ -135,10 +182,12 @@ export type Database = {
           book_id: string
           category_id: string
           created_at: string
+          deleted_at: string | null
           id: string
           note: string
           occurred_at: string
           receipt_path: string | null
+          recurring_id: string | null
           type: string
           updated_at: string
           user_id: string
@@ -149,10 +198,12 @@ export type Database = {
           book_id: string
           category_id: string
           created_at?: string
+          deleted_at?: string | null
           id?: string
           note?: string
           occurred_at?: string
           receipt_path?: string | null
+          recurring_id?: string | null
           type: string
           updated_at?: string
           user_id?: string
@@ -163,10 +214,12 @@ export type Database = {
           book_id?: string
           category_id?: string
           created_at?: string
+          deleted_at?: string | null
           id?: string
           note?: string
           occurred_at?: string
           receipt_path?: string | null
+          recurring_id?: string | null
           type?: string
           updated_at?: string
           user_id?: string
@@ -191,6 +244,13 @@ export type Database = {
             columns: ["user_id", "category_id"]
             isOneToOne: false
             referencedRelation: "categories"
+            referencedColumns: ["user_id", "id"]
+          },
+          {
+            foreignKeyName: "entries_user_id_recurring_id_fkey"
+            columns: ["user_id", "recurring_id"]
+            isOneToOne: false
+            referencedRelation: "recurring"
             referencedColumns: ["user_id", "id"]
           },
         ]
@@ -221,6 +281,231 @@ export type Database = {
           updated_at?: string
         }
         Relationships: []
+      }
+      recurring: {
+        Row: {
+          account_id: string | null
+          amount_cents: number
+          book_id: string
+          category_id: string
+          created_at: string
+          deleted_at: string | null
+          end_date: string | null
+          frequency: string
+          id: string
+          next_date: string
+          note: string
+          paused: boolean
+          start_date: string
+          type: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          account_id?: string | null
+          amount_cents: number
+          book_id: string
+          category_id: string
+          created_at?: string
+          deleted_at?: string | null
+          end_date?: string | null
+          frequency: string
+          id?: string
+          next_date: string
+          note?: string
+          paused?: boolean
+          start_date: string
+          type: string
+          updated_at?: string
+          user_id?: string
+        }
+        Update: {
+          account_id?: string | null
+          amount_cents?: number
+          book_id?: string
+          category_id?: string
+          created_at?: string
+          deleted_at?: string | null
+          end_date?: string | null
+          frequency?: string
+          id?: string
+          next_date?: string
+          note?: string
+          paused?: boolean
+          start_date?: string
+          type?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "recurring_user_id_account_id_fkey"
+            columns: ["user_id", "account_id"]
+            isOneToOne: false
+            referencedRelation: "accounts"
+            referencedColumns: ["user_id", "id"]
+          },
+          {
+            foreignKeyName: "recurring_user_id_book_id_fkey"
+            columns: ["user_id", "book_id"]
+            isOneToOne: false
+            referencedRelation: "books"
+            referencedColumns: ["user_id", "id"]
+          },
+          {
+            foreignKeyName: "recurring_user_id_category_id_fkey"
+            columns: ["user_id", "category_id"]
+            isOneToOne: false
+            referencedRelation: "categories"
+            referencedColumns: ["user_id", "id"]
+          },
+        ]
+      }
+      savings_deposits: {
+        Row: {
+          amount_cents: number
+          created_at: string
+          deleted_at: string | null
+          id: string
+          note: string
+          occurred_at: string
+          plan_id: string
+          slot: number | null
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          amount_cents: number
+          created_at?: string
+          deleted_at?: string | null
+          id?: string
+          note?: string
+          occurred_at?: string
+          plan_id: string
+          slot?: number | null
+          updated_at?: string
+          user_id?: string
+        }
+        Update: {
+          amount_cents?: number
+          created_at?: string
+          deleted_at?: string | null
+          id?: string
+          note?: string
+          occurred_at?: string
+          plan_id?: string
+          slot?: number | null
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "savings_deposits_user_id_plan_id_fkey"
+            columns: ["user_id", "plan_id"]
+            isOneToOne: false
+            referencedRelation: "savings_plans"
+            referencedColumns: ["user_id", "id"]
+          },
+        ]
+      }
+      savings_plans: {
+        Row: {
+          archived: boolean
+          created_at: string
+          deleted_at: string | null
+          dog: string
+          goal_cents: number
+          id: string
+          kind: string
+          name: string
+          start_date: string
+          step_cents: number
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          archived?: boolean
+          created_at?: string
+          deleted_at?: string | null
+          dog?: string
+          goal_cents: number
+          id?: string
+          kind: string
+          name: string
+          start_date?: string
+          step_cents?: number
+          updated_at?: string
+          user_id?: string
+        }
+        Update: {
+          archived?: boolean
+          created_at?: string
+          deleted_at?: string | null
+          dog?: string
+          goal_cents?: number
+          id?: string
+          kind?: string
+          name?: string
+          start_date?: string
+          step_cents?: number
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      transfers: {
+        Row: {
+          amount_cents: number
+          created_at: string
+          deleted_at: string | null
+          from_account_id: string
+          id: string
+          note: string
+          occurred_at: string
+          to_account_id: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          amount_cents: number
+          created_at?: string
+          deleted_at?: string | null
+          from_account_id: string
+          id?: string
+          note?: string
+          occurred_at?: string
+          to_account_id: string
+          updated_at?: string
+          user_id?: string
+        }
+        Update: {
+          amount_cents?: number
+          created_at?: string
+          deleted_at?: string | null
+          from_account_id?: string
+          id?: string
+          note?: string
+          occurred_at?: string
+          to_account_id?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "transfers_user_id_from_account_id_fkey"
+            columns: ["user_id", "from_account_id"]
+            isOneToOne: false
+            referencedRelation: "accounts"
+            referencedColumns: ["user_id", "id"]
+          },
+          {
+            foreignKeyName: "transfers_user_id_to_account_id_fkey"
+            columns: ["user_id", "to_account_id"]
+            isOneToOne: false
+            referencedRelation: "accounts"
+            referencedColumns: ["user_id", "id"]
+          },
+        ]
       }
       wallets: {
         Row: {

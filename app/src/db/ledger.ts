@@ -1,25 +1,8 @@
 import { randomUUID } from 'expo-crypto'
 import type { SQLiteDatabase } from 'expo-sqlite'
 
-import { notifyTablesChanged } from './events'
-import type { SyncedTable } from './schema'
-import { requestSync } from './sync-signal'
 import type { Account, Book, Category, EntryRow, EntryType } from './types'
-
-// Every change is written to the phone first, queued in the outbox, then
-// uploaded by the sync engine (sync.tsx). Deletes only set deleted_at so the
-// deletion can reach other devices.
-
-const now = () => new Date().toISOString()
-
-async function queue(db: SQLiteDatabase, tbl: SyncedTable, id: string) {
-  await db.runAsync('insert or replace into outbox (tbl, row_id, queued_at) values (?, ?, ?)', tbl, id, now())
-}
-
-function changed(...tables: SyncedTable[]) {
-  notifyTablesChanged(...tables)
-  requestSync()
-}
+import { changed, now, queue, softDelete } from './write'
 
 // ---------------------------------------------------------------- reads
 
@@ -116,14 +99,7 @@ export async function updateEntry(db: SQLiteDatabase, id: string, input: EntryIn
   changed('entries')
 }
 
-export async function deleteEntry(db: SQLiteDatabase, id: string) {
-  const t = now()
-  await db.withTransactionAsync(async () => {
-    await db.runAsync('update entries set deleted_at = ?, updated_at = ? where id = ?', t, t, id)
-    await queue(db, 'entries', id)
-  })
-  changed('entries')
-}
+export const deleteEntry = (db: SQLiteDatabase, id: string) => softDelete(db, 'entries', id)
 
 // ---------------------------------------------------------------- categories
 

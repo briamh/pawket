@@ -46,6 +46,15 @@ export default function RootLayout() {
               <Stack.Screen name="add" options={{ presentation: 'modal' }} />
               <Stack.Screen name="categories" options={{ presentation: 'modal' }} />
               <Stack.Screen name="category" options={{ presentation: 'modal' }} />
+              <Stack.Screen name="budgets" options={{ presentation: 'modal' }} />
+              <Stack.Screen name="budget" options={{ presentation: 'modal' }} />
+              <Stack.Screen name="recurring" options={{ presentation: 'modal' }} />
+              <Stack.Screen name="recurring-rule" options={{ presentation: 'modal' }} />
+              <Stack.Screen name="account" options={{ presentation: 'modal' }} />
+              <Stack.Screen name="account-edit" options={{ presentation: 'modal' }} />
+              <Stack.Screen name="transfer" options={{ presentation: 'modal' }} />
+              <Stack.Screen name="savings-plan" options={{ presentation: 'modal' }} />
+              <Stack.Screen name="plan" options={{ presentation: 'modal' }} />
             </Stack>
           </SyncForSession>
         </SessionProvider>

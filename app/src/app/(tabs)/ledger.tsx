@@ -3,9 +3,13 @@ import { useMemo, useState } from 'react'
 import { Pressable, StyleSheet, View } from 'react-native'
 import Svg, { Path } from 'react-native-svg'
 
+import { Segmented } from '@/components/form'
+import { LedgerAccounts } from '@/components/ledger-accounts'
+import { LedgerStats } from '@/components/ledger-stats'
 import { Page } from '@/components/page'
 import { Bar, Card, CatBadge, EmptyState, ScreenHeader, T } from '@/components/ui'
 import { listEntriesForMonth } from '@/db/ledger'
+import { budgetState, listBudgetsForMonth } from '@/db/money'
 import { useSync } from '@/db/sync'
 import type { EntryRow } from '@/db/types'
 import { useLiveQuery } from '@/db/use-live-query'
@@ -30,6 +34,7 @@ const dayKey = (iso: string) => {
 export default function Ledger() {
   const now = new Date()
   const [ym, setYm] = useState({ y: now.getFullYear(), m: now.getMonth() })
+  const [tab, setTab] = useState<'records' | 'stats' | 'accounts'>('records')
   const entries = useLiveQuery(`month:${ym.y}-${ym.m}`, ['entries', 'categories'], (db) => listEntriesForMonth(db, ym.y, ym.m))
   const list = useMemo(() => entries.data ?? [], [entries.data])
   const isCurrent = ym.y === now.getFullYear() && ym.m === now.getMonth()
@@ -76,25 +81,43 @@ export default function Ledger() {
         />
       }
     >
-      <MonthSummary list={list} />
+      <Segmented
+        options={[
+          { value: 'records', label: 'Records' },
+          { value: 'stats', label: 'Stats' },
+          { value: 'accounts', label: 'Accounts' },
+        ]}
+        value={tab}
+        onChange={setTab}
+      />
 
-      <T variant="title" style={styles.section}>
-        Records
-      </T>
-      {entries.data && !list.length ? (
-        <Card>
-          <EmptyState
-            text={isCurrent ? 'No entries yet. Tap + to log your first one. The pups are waiting!' : `Nothing logged in ${MONTHS[ym.m]}.`}
-          />
-        </Card>
-      ) : (
-        days.map((day) => <DayCard key={dayKey(day[0].occurred_at)} day={day} />)
+      {tab === 'stats' && <LedgerStats year={ym.y} month={ym.m} />}
+      {tab === 'accounts' && <LedgerAccounts />}
+      {tab === 'records' && (
+        <>
+          <MonthSummary list={list} year={ym.y} month={ym.m} />
+
+          <T variant="title" style={styles.section}>
+            Records
+          </T>
+          {entries.data && !list.length ? (
+            <Card>
+              <EmptyState
+                text={isCurrent ? 'No entries yet. Tap + to log your first one. The pups are waiting!' : `Nothing logged in ${MONTHS[ym.m]}.`}
+              />
+            </Card>
+          ) : (
+            days.map((day) => <DayCard key={dayKey(day[0].occurred_at)} day={day} />)
+          )}
+        </>
       )}
     </Page>
   )
 }
 
-function MonthSummary({ list }: { list: EntryRow[] }) {
+function MonthSummary({ list, year, month }: { list: EntryRow[]; year: number; month: number }) {
+  const budgets = useLiveQuery(`budgets:${year}-${month}`, ['budgets', 'entries'], (db) => listBudgetsForMonth(db, year, month)).data
+  const overall = budgets?.find((b) => !b.category_id)
   const { spent, income } = totals(list)
   const balance = income - spent
   const max = Math.max(spent, income, 1)
@@ -122,7 +145,33 @@ function MonthSummary({ list }: { list: EntryRow[] }) {
           {income ? formatCents(income) : '—'}
         </T>
       </View>
+      <Pressable
+        onPress={() => router.push('/budgets')}
+        style={styles.budgetRow}
+        accessibilityRole="button"
+        accessibilityLabel={overall ? `Budget: ${formatCents(Math.max(0, overall.amount_cents - spent))} left of ${formatCents(overall.amount_cents)}. Open budgets` : 'Set a monthly budget'}
+      >
+        {overall ? <BudgetLine spent={spent} limit={overall.amount_cents} /> : <T variant="bodyBold" style={{ color: colors.pinkDeep }}>Set a monthly budget ›</T>}
+      </Pressable>
     </Card>
+  )
+}
+
+function BudgetLine({ spent, limit }: { spent: number; limit: number }) {
+  const state = budgetState(spent, limit)
+  const tone = state === 'over' ? colors.neg : state === 'near' ? colors.butterDeep : colors.blueDeep
+  return (
+    <View style={{ flex: 1, gap: 5 }}>
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+        <T variant="bodyBold" style={{ fontSize: 13 }}>
+          Budget
+        </T>
+        <T variant="small" style={state === 'over' && { color: colors.neg }}>
+          {state === 'over' ? `${formatCents(spent - limit)} over ${formatCents(limit)}` : `${formatCents(limit - spent)} left of ${formatCents(limit)}`}
+        </T>
+      </View>
+      <Bar value={spent} max={limit} color={tone} />
+    </View>
   )
 }
 
@@ -202,6 +251,7 @@ const styles = StyleSheet.create({
   monthPicker: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   arrow: { fontSize: 24, lineHeight: 26, color: colors.inkSoft, fontFamily: fonts.display },
   section: { marginTop: 4 },
+  budgetRow: { flexDirection: 'row', alignItems: 'center', marginTop: 6, paddingTop: 10, borderTopWidth: 1.5, borderStyle: 'dashed', borderColor: colors.line },
   summaryTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 2 },
   big: { fontFamily: fonts.display, fontSize: 28 },
   line: { flexDirection: 'row', alignItems: 'center', gap: 8 },
