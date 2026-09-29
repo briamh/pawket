@@ -36,7 +36,7 @@ export function StreakWeek({ streak, todayCounted }: { streak: number; todayCoun
               <T style={styles.tick}>✓</T>
             ) : (
               <View style={styles.rewards}>
-                <Reward icon={icons.pets} n={r.treats} />
+                <Reward icon={icons.treat} n={r.treats} />
                 {r.biscuits > 0 && <Reward icon={icons.biscuit} n={r.biscuits} />}
               </View>
             )}
@@ -50,7 +50,7 @@ export function StreakWeek({ streak, todayCounted }: { streak: number; todayCoun
 function Reward({ icon, n }: { icon: number; n: number }) {
   return (
     <View style={styles.reward}>
-      <Image source={icon} style={styles.icon} />
+      <Image source={icon} style={styles.icon} contentFit="contain" />
       <T style={styles.n}>{n}</T>
     </View>
   )

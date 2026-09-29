@@ -15,7 +15,7 @@ import { Weather } from '@/components/weather'
 import { YardPup } from '@/components/yard-pup'
 import { useLiveQuery } from '@/db/use-live-query'
 import { getWelcomed, markWelcomed, todaysVisits } from '@/db/visits'
-import { backdrops, icons, stickers, type IconName } from '@/lib/art'
+import { backdrops, icons, pups, stickers, type IconName } from '@/lib/art'
 import { toDay } from '@/lib/dates'
 import { backdropById, dogsForDay, DOGS, MAX_DAILY_VISITS, type Dog } from '@/lib/pups'
 import { useSession } from '@/lib/session'
@@ -29,7 +29,7 @@ const Y_MAX = 0.8
 const YardScroll = Animated.createAnimatedComponent(ScrollView)
 
 const SIDE_BUTTONS: { id: 'checkin' | 'dogex' | 'shop' | 'closet'; icon: IconName; label: string }[] = [
-  { id: 'checkin', icon: 'calendar', label: 'Streak' },
+  { id: 'checkin', icon: 'streak', label: 'Streak' },
   { id: 'dogex', icon: 'dogex', label: 'Dog-ex' },
   { id: 'shop', icon: 'shop', label: 'Shop' },
   { id: 'closet', icon: 'clothing', label: 'Closet' },
@@ -156,10 +156,8 @@ export default function Home() {
 
       {/* HUD */}
       <View style={[styles.hudLeft, { top: insets.top + 8 }]} pointerEvents="box-none">
-        <View style={styles.pills}>
-          <BiscuitPill value={yard.biscuits} />
-          <BiscuitPill value={yard.treats} icon={icons.pets} />
-        </View>
+        <BiscuitPill value={yard.biscuits} />
+        <BiscuitPill value={yard.treats} icon={icons.treat} />
         <StyleToggle value={switching ?? yard.style} onChange={switchStyle} />
       </View>
       <View style={[styles.hudRight, { top: insets.top + 8 }]} pointerEvents="box-none">
@@ -171,7 +169,7 @@ export default function Home() {
             onPress={() => (b.id === 'closet' ? openCloset(inYard[0]?.dog.id ?? DOGS[0].id) : router.push(`/${b.id}`))}
             style={({ pressed }) => [styles.sideBtn, shadow, pressed && { transform: [{ scale: 0.94 }] }]}
           >
-            <Image source={icons[b.icon]} style={styles.sideIcon} />
+            <Image source={icons[b.icon]} style={styles.sideIcon} contentFit="contain" />
             <T style={styles.sideLabel}>{b.id === 'checkin' ? `${yard.streak} ${yard.streak === 1 ? 'day' : 'days'}` : b.label}</T>
             {b.id === 'checkin' && !yard.today && <View style={styles.dot} />}
           </Pressable>
@@ -207,10 +205,10 @@ export default function Home() {
 }
 
 function StyleToggle({ value, onChange }: { value: PupStyle; onChange: (s: PupStyle) => void }) {
-  const options: { id: PupStyle; label: string }[] = [
-    { id: 'sticker', label: 'Sticker' },
-    { id: 'animated', label: 'Animated' },
-  ]
+  const options = [
+    { id: 'sticker', label: 'Sticker pups', face: stickers.samoyed },
+    { id: 'animated', label: 'Animated pups', face: pups.samoyed.sit },
+  ] as const
   return (
     <View style={[styles.toggle, shadow]} accessibilityRole="radiogroup" accessibilityLabel="Pup style">
       {options.map((o) => {
@@ -220,10 +218,12 @@ function StyleToggle({ value, onChange }: { value: PupStyle; onChange: (s: PupSt
             key={o.id}
             onPress={() => onChange(o.id)}
             accessibilityRole="radio"
+            accessibilityLabel={o.label}
             accessibilityState={{ checked: on }}
+            hitSlop={4}
             style={[styles.toggleOpt, on && { backgroundColor: colors.butter }]}
           >
-            <T style={styles.toggleText}>{o.label}</T>
+            <Image source={o.face} style={styles.toggleFace} contentFit="contain" />
           </Pressable>
         )
       })}
@@ -272,12 +272,12 @@ function RewardModal({ reward, onClose }: { reward: DayReward; onClose: () => vo
           <View style={[styles.ribbon, { backgroundColor: colors.butterDeep }]}>
             <T variant="title">Day {reward.slot} check-in</T>
           </View>
-          <Image source={icons.calendar} style={{ width: 72, height: 72 }} />
+          <Image source={icons.streak} style={{ width: 72, height: 72 }} contentFit="contain" />
           <T style={styles.streakBig}>{reward.streak}</T>
           <T variant="title">{reward.streak === 1 ? 'day streak — nice start!' : 'days in a row!'}</T>
           <StreakWeek streak={reward.streak} todayCounted />
           <View style={styles.rewardRow}>
-            <BiscuitPill value={reward.treats} icon={icons.pets} />
+            <BiscuitPill value={reward.treats} icon={icons.treat} />
             {reward.biscuits > 0 && <BiscuitPill value={reward.biscuits} />}
           </View>
           {reward.sitter && <T variant="small">Milestone! +1 dog sitter to protect your streak.</T>}
@@ -328,7 +328,6 @@ const styles = StyleSheet.create({
     borderWidth: border.thin,
     borderColor: colors.paper,
   },
-  pills: { flexDirection: 'row', gap: 6 },
   streakBig: { fontFamily: fonts.displayBold, fontSize: 48, lineHeight: 54, color: colors.pinkDeep },
   rewardRow: { flexDirection: 'row', gap: 8 },
   sideLabel: { fontFamily: fonts.display, fontSize: 11 },
@@ -341,8 +340,8 @@ const styles = StyleSheet.create({
     borderColor: colors.ink,
     borderRadius: radius.pill,
   },
-  toggleOpt: { paddingVertical: 4, paddingHorizontal: 10, borderRadius: radius.pill },
-  toggleText: { fontFamily: fonts.display, fontSize: 12 },
+  toggleOpt: { padding: 3, borderRadius: radius.pill },
+  toggleFace: { width: 26, height: 26 },
   visits: {
     position: 'absolute',
     alignSelf: 'center',

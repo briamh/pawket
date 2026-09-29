@@ -34,7 +34,7 @@ export default function CheckIn() {
       <SheetHeader title="Paw Streak" right={<BiscuitPill value={yard.biscuits} />} />
       <ScrollView contentContainerStyle={styles.body}>
         <View style={styles.hero}>
-          <Image source={icons.calendar} style={styles.heroIcon} />
+          <Image source={icons.streak} style={styles.heroIcon} contentFit="contain" />
           <T style={styles.count}>{yard.streak}</T>
           <T variant="title">{yard.streak === 1 ? 'day in a row' : 'days in a row'}</T>
           <T variant="small" style={styles.center}>
@@ -88,7 +88,7 @@ export default function CheckIn() {
         </Card>
 
         <View style={styles.treats}>
-          <Image source={icons.pets} style={styles.rowIcon} />
+          <Image source={icons.treat} style={styles.rowIcon} contentFit="contain" />
           <T variant="small">
             You have {yard.treats} {yard.treats === 1 ? 'treat' : 'treats'}. Soon you can feed them to visiting pups.
           </T>

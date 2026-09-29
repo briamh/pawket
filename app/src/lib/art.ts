@@ -35,8 +35,10 @@ export const icons = {
   savings: require('@/assets/art/icons/savings.webp'),
   shop: require('@/assets/art/icons/shop.webp'),
   shopping: require('@/assets/art/icons/shopping.webp'),
+  streak: require('@/assets/art/icons/streak.webp'),
   transport: require('@/assets/art/icons/transport.webp'),
   travel: require('@/assets/art/icons/travel.webp'),
+  treat: require('@/assets/art/icons/treat.webp'),
 } as const
 
 export type IconName = keyof typeof icons

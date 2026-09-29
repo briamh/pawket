@@ -100,6 +100,24 @@ def cut_out_sky(scene, tolerance=34):
     return out
 
 
+def cut_white(im, threshold=236):
+    """White background -> transparent. Only white connected to the border goes,
+    so white inside a drawing stays solid; edges fade over a few pixels."""
+    rgb = im.convert("RGB")
+    light = rgb.convert("L").point(lambda v: 255 if v >= threshold else 0)
+    w, h = light.size
+    ImageDraw.floodfill(light, (0, 0), 128)  # mark the outside
+    outside = light.point(lambda v: 255 if v == 128 else 0)
+    alpha = ImageChops.invert(outside).filter(ImageFilter.GaussianBlur(1.2))
+    out = rgb.convert("RGBA")
+    out.putalpha(alpha)
+    return trim(out)
+
+
+# Icons drawn after the first icon sheets: (sheet, [(quadrant, name)]), quadrants in a 2x2 grid.
+ICON_SHEETS = [("sheet_streak_treats.png", [((1, 0), "streak"), ((0, 1), "treat")])]
+
+
 def save(im, path, max_size=None, quality=88):
     path.parent.mkdir(parents=True, exist_ok=True)
     if max_size:
@@ -115,6 +133,14 @@ def main():
     for src in sorted((ART / "dogs").glob("*.png")):
         dog = trim(punch(Image.open(src).convert("RGBA"), STICKER_SATURATION, STICKER_CONTRAST))
         save(dog, OUT / "stickers" / f"{src.stem}.webp", (560, 560))
+
+    print("icons")
+    for sheet, picks in ICON_SHEETS:
+        im = Image.open(ART / "icons" / sheet)
+        half = im.width // 2
+        for (col, row), name in picks:
+            quad = im.crop((col * half, row * half, (col + 1) * half, (row + 1) * half))
+            save(cut_white(quad), OUT / "icons" / f"{name}.webp", (256, 256))
 
     print("backdrops")
     for src in sorted((ART / "backdrops").glob("*.png")):
