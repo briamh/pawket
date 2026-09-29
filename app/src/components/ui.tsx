@@ -51,10 +51,11 @@ export function CatBadge({ icon, tint, size = 44 }: { icon: string; tint: string
   )
 }
 
-export function BiscuitPill({ value }: { value: number | null }) {
+/** A HUD counter: Biscuits by default, or another icon (treats). */
+export function BiscuitPill({ value, icon = icons.biscuit }: { value: number | null; icon?: number }) {
   return (
     <View style={[styles.pill, shadow]}>
-      <Image source={icons.biscuit} style={styles.pillIcon} />
+      <Image source={icon} style={styles.pillIcon} />
       <T variant="title" style={{ fontSize: 16 }}>
         {value ?? '…'}
       </T>

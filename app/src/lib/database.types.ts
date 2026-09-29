@@ -175,6 +175,27 @@ export type Database = {
         }
         Relationships: []
       }
+      day_marks: {
+        Row: {
+          created_at: string
+          day: string
+          kind: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          day: string
+          kind: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          day?: string
+          kind?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       entries: {
         Row: {
           account_id: string | null
@@ -582,18 +603,21 @@ export type Database = {
         Row: {
           biscuits: number
           kibble: number
+          sitters: number
           updated_at: string
           user_id: string
         }
         Insert: {
           biscuits?: number
           kibble?: number
+          sitters?: number
           updated_at?: string
           user_id: string
         }
         Update: {
           biscuits?: number
           kibble?: number
+          sitters?: number
           updated_at?: string
           user_id?: string
         }
@@ -605,7 +629,9 @@ export type Database = {
     }
     Functions: {
       buy_item: { Args: { p_item: string }; Returns: number }
+      claim_day: { Args: { p_tz: string }; Returns: Json }
       claim_visits: { Args: { p_tz: string }; Returns: number }
+      mark_no_spend: { Args: { p_tz: string }; Returns: Json }
     }
     Enums: {
       [_ in never]: never

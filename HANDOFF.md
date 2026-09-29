@@ -76,6 +76,14 @@ Build **Pawket**, an English personal-budgeting app for **iPhone and Android**, 
   - Living pups: wander, look around, scratch, sit, nap (Zzz), tap for a trick + speech bubble, double-tap for the Closet, drag to move. Sticker (default) and Animated styles with a short loader when switching.
   - Pup Closet (outfits drawn from anchors), Yard Shop (4 backdrops, snow/petal weather), Dog-ex.
   - Server tables: `shop_items` (prices), `owned_items`, `pup_visits`; `profiles.backdrop`/`outfits`/`pup_style`. The app only draws items the user owns.
+- **Animated sky** (ba07d4f): parallax, drifting clouds, a swaying sun you can tap to spin (`components/sky.tsx`). Scroll position lives on the UI thread (`useAnimatedScrollHandler`).
+- **Habit loop step 1: Paw Streak** (2026-09-29). Full design: `/Users/brianhuang/.claude/plans/don-t-build-right-now-wondrous-swan.md`.
+  - A day counts if anything is logged, or via No-spend (max 2 per rolling 7 days).
+  - Counted days pay the 7-day check-in reward (treats = wallet `kibble`, plus Biscuits); 3/7/14/30… days pay a bonus and a dog sitter.
+  - Dog sitters (max 2; earned, or 60 Biscuits) cover missed days automatically.
+  - Server: `day_marks` table, `claim_day(tz)` (called after every sync, after `claim_visits`), `mark_no_spend(tz)`, and `buy_item('sitter')`.
+  - App: treats pill and Streak button on the yard HUD, `app/checkin.tsx` (Paw Streak screen), "Day N check-in" celebration, `components/streak-week.tsx` (week grid; rewards must match `_count_day`).
+  - Next habit-loop steps: 2 feeding + friendship + real Dog-ex, 3 unlocks + 5 breeds, 4 budget-mood pups, 5 notifications + receipts (one rebuild), 6 sign-in.
 - **Verified** in the web preview and the iPhone 18 Pro simulator. Checks pass: `tsc`, `expo lint`, `jest` (13 tests: money math, schedule dates, pup shuffle). `expo-doctor` 21/21 after the 2026-09-29 Expo patch updates.
 
 ### In progress
@@ -112,6 +120,7 @@ Build **Pawket**, an English personal-budgeting app for **iPhone and Android**, 
   - `20260928120000_sync_support.sql`
   - `20260928160000_money_features.sql`
   - `20260929120000_yard.sql`
+  - `20260929180000_paw_streak.sql`
 - Higgsfield: about 28 credits left.
 
 **Key app files** (`app/src/`)

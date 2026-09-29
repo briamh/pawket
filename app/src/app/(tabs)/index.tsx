@@ -9,6 +9,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import { Pup } from '@/components/pup'
 import { Sky, sunBox, useParallax } from '@/components/sky'
+import { StreakWeek } from '@/components/streak-week'
 import { BiscuitPill, T } from '@/components/ui'
 import { Weather } from '@/components/weather'
 import { YardPup } from '@/components/yard-pup'
@@ -18,7 +19,7 @@ import { backdrops, icons, stickers, type IconName } from '@/lib/art'
 import { toDay } from '@/lib/dates'
 import { backdropById, dogsForDay, DOGS, MAX_DAILY_VISITS, type Dog } from '@/lib/pups'
 import { useSession } from '@/lib/session'
-import { useYard, type PupStyle } from '@/lib/yard'
+import { useYard, type DayReward, type PupStyle } from '@/lib/yard'
 import { border, colors, fonts, radius, shadow } from '@/theme'
 
 // The backdrop art is 2282×1704; it fills the screen height and scrolls sideways.
@@ -27,7 +28,8 @@ const Y_MIN = 0.62 // where pups' feet can be, as fractions of the screen height
 const Y_MAX = 0.8
 const YardScroll = Animated.createAnimatedComponent(ScrollView)
 
-const SIDE_BUTTONS: { id: 'dogex' | 'shop' | 'closet'; icon: IconName; label: string }[] = [
+const SIDE_BUTTONS: { id: 'checkin' | 'dogex' | 'shop' | 'closet'; icon: IconName; label: string }[] = [
+  { id: 'checkin', icon: 'calendar', label: 'Streak' },
   { id: 'dogex', icon: 'dogex', label: 'Dog-ex' },
   { id: 'shop', icon: 'shop', label: 'Shop' },
   { id: 'closet', icon: 'clothing', label: 'Closet' },
@@ -154,7 +156,10 @@ export default function Home() {
 
       {/* HUD */}
       <View style={[styles.hudLeft, { top: insets.top + 8 }]} pointerEvents="box-none">
-        <BiscuitPill value={yard.biscuits} />
+        <View style={styles.pills}>
+          <BiscuitPill value={yard.biscuits} />
+          <BiscuitPill value={yard.treats} icon={icons.pets} />
+        </View>
         <StyleToggle value={switching ?? yard.style} onChange={switchStyle} />
       </View>
       <View style={[styles.hudRight, { top: insets.top + 8 }]} pointerEvents="box-none">
@@ -167,7 +172,8 @@ export default function Home() {
             style={({ pressed }) => [styles.sideBtn, shadow, pressed && { transform: [{ scale: 0.94 }] }]}
           >
             <Image source={icons[b.icon]} style={styles.sideIcon} />
-            <T style={styles.sideLabel}>{b.label}</T>
+            <T style={styles.sideLabel}>{b.id === 'checkin' ? `${yard.streak} ${yard.streak === 1 ? 'day' : 'days'}` : b.label}</T>
+            {b.id === 'checkin' && !yard.today && <View style={styles.dot} />}
           </Pressable>
         ))}
       </View>
@@ -194,6 +200,7 @@ export default function Home() {
       )}
 
       {arriving && <VisitModal dog={arriving.dog} category={arriving.name} style={yard.style} onWelcome={welcome} />}
+      {!arriving && yard.reward && <RewardModal reward={yard.reward} onClose={yard.dismissReward} />}
       {switching && <SwitchLoader to={switching} />}
     </View>
   )
@@ -256,6 +263,33 @@ function VisitModal({ dog, category, style, onWelcome }: { dog: Dog; category: s
   )
 }
 
+/** "Paw Streak N!" after the first entry (or No-spend) of the day. */
+function RewardModal({ reward, onClose }: { reward: DayReward; onClose: () => void }) {
+  return (
+    <Modal transparent animationType="fade" onRequestClose={onClose}>
+      <Pressable style={styles.scrim} onPress={onClose}>
+        <Animated.View entering={ZoomIn.springify().damping(14)} style={styles.card}>
+          <View style={[styles.ribbon, { backgroundColor: colors.butterDeep }]}>
+            <T variant="title">Day {reward.slot} check-in</T>
+          </View>
+          <Image source={icons.calendar} style={{ width: 72, height: 72 }} />
+          <T style={styles.streakBig}>{reward.streak}</T>
+          <T variant="title">{reward.streak === 1 ? 'day streak — nice start!' : 'days in a row!'}</T>
+          <StreakWeek streak={reward.streak} todayCounted />
+          <View style={styles.rewardRow}>
+            <BiscuitPill value={reward.treats} icon={icons.pets} />
+            {reward.biscuits > 0 && <BiscuitPill value={reward.biscuits} />}
+          </View>
+          {reward.sitter && <T variant="small">Milestone! +1 dog sitter to protect your streak.</T>}
+          <Pressable onPress={onClose} accessibilityRole="button" style={({ pressed }) => [styles.butterBtn, pressed && { transform: [{ scale: 0.97 }] }]}>
+            <T variant="title">Woof!</T>
+          </Pressable>
+        </Animated.View>
+      </Pressable>
+    </Modal>
+  )
+}
+
 function SwitchLoader({ to }: { to: PupStyle }) {
   return (
     <Animated.View entering={FadeIn.duration(150)} exiting={FadeOut.duration(250)} style={styles.loader}>
@@ -283,6 +317,20 @@ const styles = StyleSheet.create({
     borderRadius: radius.md,
   },
   sideIcon: { width: 34, height: 34 },
+  dot: {
+    position: 'absolute',
+    top: -4,
+    right: -4,
+    width: 14,
+    height: 14,
+    borderRadius: 7,
+    backgroundColor: colors.pinkDeep,
+    borderWidth: border.thin,
+    borderColor: colors.paper,
+  },
+  pills: { flexDirection: 'row', gap: 6 },
+  streakBig: { fontFamily: fonts.displayBold, fontSize: 48, lineHeight: 54, color: colors.pinkDeep },
+  rewardRow: { flexDirection: 'row', gap: 8 },
   sideLabel: { fontFamily: fonts.display, fontSize: 11 },
   toggle: {
     flexDirection: 'row',
