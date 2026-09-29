@@ -12,6 +12,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler'
 import { migrate } from '@/db/schema'
 import { SyncProvider } from '@/db/sync'
 import { SessionProvider, useSession } from '@/lib/session'
+import { YardProvider } from '@/lib/yard'
 import { colors } from '@/theme'
 
 SplashScreen.preventAutoHideAsync()
@@ -40,6 +41,7 @@ export default function RootLayout() {
       <SQLiteProvider databaseName="pawket.db" onInit={migrate}>
         <SessionProvider>
           <SyncForSession>
+            <YardProvider>
             <StatusBar style="dark" />
             <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.paper } }}>
               <Stack.Screen name="(tabs)" />
@@ -55,7 +57,11 @@ export default function RootLayout() {
               <Stack.Screen name="transfer" options={{ presentation: 'modal' }} />
               <Stack.Screen name="savings-plan" options={{ presentation: 'modal' }} />
               <Stack.Screen name="plan" options={{ presentation: 'modal' }} />
+              <Stack.Screen name="closet" options={{ presentation: 'modal' }} />
+              <Stack.Screen name="shop" options={{ presentation: 'modal' }} />
+              <Stack.Screen name="dogex" options={{ presentation: 'modal' }} />
             </Stack>
+            </YardProvider>
           </SyncForSession>
         </SessionProvider>
       </SQLiteProvider>

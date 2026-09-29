@@ -255,30 +255,83 @@ export type Database = {
           },
         ]
       }
+      owned_items: {
+        Row: {
+          created_at: string
+          item_id: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          item_id: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          item_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "owned_items_item_id_fkey"
+            columns: ["item_id"]
+            isOneToOne: false
+            referencedRelation: "shop_items"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       profiles: {
         Row: {
+          backdrop: string
           created_at: string
           currency: string
           display_name: string
           id: string
+          outfits: Json
           pup_style: string
           updated_at: string
         }
         Insert: {
+          backdrop?: string
           created_at?: string
           currency?: string
           display_name?: string
           id: string
+          outfits?: Json
           pup_style?: string
           updated_at?: string
         }
         Update: {
+          backdrop?: string
           created_at?: string
           currency?: string
           display_name?: string
           id?: string
+          outfits?: Json
           pup_style?: string
           updated_at?: string
+        }
+        Relationships: []
+      }
+      pup_visits: {
+        Row: {
+          category_id: string
+          created_at: string
+          day: string
+          user_id: string
+        }
+        Insert: {
+          category_id: string
+          created_at?: string
+          day: string
+          user_id: string
+        }
+        Update: {
+          category_id?: string
+          created_at?: string
+          day?: string
+          user_id?: string
         }
         Relationships: []
       }
@@ -453,6 +506,24 @@ export type Database = {
         }
         Relationships: []
       }
+      shop_items: {
+        Row: {
+          id: string
+          kind: string
+          price: number
+        }
+        Insert: {
+          id: string
+          kind: string
+          price: number
+        }
+        Update: {
+          id?: string
+          kind?: string
+          price?: number
+        }
+        Relationships: []
+      }
       transfers: {
         Row: {
           amount_cents: number
@@ -533,7 +604,8 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      buy_item: { Args: { p_item: string }; Returns: number }
+      claim_visits: { Args: { p_tz: string }; Returns: number }
     }
     Enums: {
       [_ in never]: never

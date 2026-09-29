@@ -23,5 +23,5 @@ export function SheetHeader({ title, right }: { title: string; right?: ReactNode
 
 const styles = StyleSheet.create({
   head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 18, paddingTop: 16, paddingBottom: 10 },
-  side: { width: 64 },
+  side: { minWidth: 64 },
 })

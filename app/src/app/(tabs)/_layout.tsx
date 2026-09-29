@@ -1,5 +1,5 @@
 import { TabList, TabSlot, TabTrigger, Tabs } from 'expo-router/ui'
-import { StyleSheet } from 'react-native'
+import { Platform, StyleSheet } from 'react-native'
 
 import { AddButton, TabBarShell, TabButton } from '@/components/tab-bar'
 
@@ -12,8 +12,9 @@ export default function TabsLayout() {
   return (
     <Tabs style={styles.fill}>
       {/* Plain views rather than native screen detaching: on the iOS 27 SDK the native
-          container kept showing the first tab after switching. */}
-      <TabSlot style={styles.fill} detachInactiveScreens={false} />
+          container kept showing the first tab after switching. Web keeps detaching on,
+          because with it off react-native-screens drops each tab's size and hiding. */}
+      <TabSlot style={styles.fill} detachInactiveScreens={Platform.OS === 'web'} />
       <TabList asChild>
         <TabBarShell>
           <TabTrigger name="index" href="/" style={styles.hidden} />

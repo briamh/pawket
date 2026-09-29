@@ -7,13 +7,13 @@ import { Card, ScreenHeader, T } from '@/components/ui'
 import { useSync } from '@/db/sync'
 import { useLiveQuery } from '@/db/use-live-query'
 import { icons, stickers } from '@/lib/art'
-import { useWallet } from '@/lib/queries'
 import { useSession } from '@/lib/session'
+import { useYard } from '@/lib/yard'
 import { border, colors, radius } from '@/theme'
 
 export default function Me() {
   const session = useSession()
-  const wallet = useWallet()
+  const yard = useYard()
   const sync = useSync()
   const categoryCount = useLiveQuery('catcount', ['categories'], async (db) =>
     (await db.getFirstAsync<{ n: number }>('select count(*) as n from categories where deleted_at is null'))?.n ?? 0,
@@ -49,7 +49,7 @@ export default function Me() {
           <T variant="bodyBold">{cloud.label}</T>
         </Row>
         <Row icon="biscuit" label="Biscuits">
-          <T variant="bodyBold">{wallet.data?.biscuits ?? '…'}</T>
+          <T variant="bodyBold">{yard.biscuits ?? '…'}</T>
         </Row>
         <Row icon="notebook" label="Categories">
           <T variant="bodyBold">{categoryCount ?? '…'}</T>
