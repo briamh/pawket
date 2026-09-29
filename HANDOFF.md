@@ -1,0 +1,157 @@
+# Pawket — context handoff (as of 2026-09-28)
+
+Paste this into a new chat to continue. The project lives at `/Users/brianhuang/VibeCode-App-1` (a git repo).
+
+## 1. The goal
+
+Build **Pawket**, an English personal-budgeting app for **iPhone and Android**, modelled on the Chinese app **喵喵记账 (Meow Meow Ledger)** (App Store id 1483024444). The difference is that the cute characters are collectible **dogs** instead of cats.
+
+- **The loop:** log expenses and income, and dogs visit your yard (up to 3 per day, one per new expense category). You earn Biscuits (the in-app currency) and can dress dogs up (Pup Closet) or buy yard backdrops (Yard Shop).
+- **Scope:** the user wants **all** of the original app's features eventually.
+- **How we work:**
+  1. A web mockup came first, as the design reference.
+  2. The real app is built in phases.
+  3. The user reviews each phase and says "go" before the next one starts.
+- **About the user:**
+  - They're new to git, so explain git steps plainly.
+  - They sign in to GitHub and external services themselves; never enter their credentials.
+  - Their speech-to-text writes "Higgsfield" as "Hexfill".
+
+## 2. Key decisions (and why)
+
+| Decision | Why |
+| --- | --- |
+| Name **Pawket**; dogs, not cats | The user chose it from a list of suggestions. |
+| **Hand-drawn colored-pencil doodle** art for everything; **3D rejected** | The user said the 3D pups were "not what I'm looking for". The doodle look is the brand. |
+| All image/video generation through the **Higgsfield MCP** (nano_banana_2, 2k) | User requirement. |
+| **Sticker (static) dogs are the default**; "Animated" is a toggle, with a loading screen when switching | The user asked for the old sticker look to be the default. |
+| Real app stack: **Expo (React Native) + Supabase**, one codebase for iOS and Android | The user wants React and Supabase and both platforms. They considered Swift but chose Expo. |
+| **Widgets later**, so from day 1 we use Expo dev builds (not Expo Go) and an iOS App Group `group.com.briamh.pawket` | iPhone widgets must be written in Swift and share data through the App Group, and Android widgets can be JSX. Having this in place early avoids a rewrite. |
+| **Guest (anonymous) sign-in first**; link Apple, Google or email later | Nobody is forced to sign up before logging their first expense. |
+| **Offline-first:** a SQLite copy on the phone plus a **custom sync engine**, not PowerSync | PowerSync would need an extra vendor account and a reset of the database password. The custom engine is one file (`app/src/db/sync.tsx`), and the data model can still move to PowerSync later. |
+| Money stored as **whole cents** (bigint/integer) | Totals never drift. |
+| **Soft deletes** (`deleted_at`); the **server stamps `updated_at`** on insert and update | Deletions sync to every device, and "changed since" pulls don't depend on phone clocks. |
+| Repeating entries generated **on the phone after each pull**, with **deterministic IDs** (SHA-1 of rule + date) | Two devices never double-post, and entries you deleted aren't re-created. |
+| Row-level security on every table; only the **publishable** key in the app | Security. `.env` is gitignored. |
+| Project folder **renamed** from "VibeCode App 1" to **"VibeCode-App-1"**; the old name is a symlink | CocoaPods and Expo iOS build scripts break on paths with spaces. |
+| Bundle id / Android package **`com.briamh.pawket`**; URL scheme **`pawket://`** | Chosen default; it can be changed before store submission. |
+| Budgets are **monthly** (one overall plus optional per-category limits); warning at 80%, red when over | Matches the original app. |
+| A custom doodle **date picker** instead of a native module | Works on iOS, Android and web, and matches the art. |
+| The keypad keeps normal `onPress` (no touch-down hack) | Rapid-tap drops seen during testing were caused by the simulator tap tool, not the app. Taps spaced ~1–2 s apart all registered. |
+
+## 3. Current state
+
+### Done (committed and pushed)
+
+**Web mockup** (`mockup/`, Vite + React; tag **`v2`** = commit 23bd231, also on `origin/main`):
+- Home yard: a wide scrollable garden with sun, clouds and parallax.
+- Dogs in sticker and animated modes, with a sticker/animated toggle, a switch loader and a launch splash.
+- Pup Closet with outfits, and the Yard Shop (backdrops garden / beach 150 / sakura 300 / snow 450).
+- Dog-ex, daily check-in, receipt pull-down, and the Ledger / Bills / Savings / Me screens.
+- Receipt photos on entries (commit c31d54d, branch `feature/dog-styles-wardrobe`).
+- Seven dogs: Mochi (samoyed), Bean (pug), Biscuit (shiba), Waffles (corgi), Pudding (pomeranian), Noodle (dachshund) and Sesame (husky, Rare). Five are still locked: Golden, Frenchie, Beagle, Poodle and Bernese.
+
+**Real app** (`app/`, branch **`phase-1-app-foundation`**, latest commit **627962c**):
+- **Phase 1** (968596f, de78dad):
+  - Expo SDK 57 app shell: Expo Router tabs with a custom paper tab bar (Ledger · Bills · + · Savings · Me). The yard is the home route.
+  - Theme, Fredoka/Nunito/Gaegu fonts and doodle art.
+  - Guest sign-in and Supabase connected.
+  - Runs in the iOS 27 simulator.
+- **Ledger step** (0d66f28):
+  - Add/edit/delete entries: keypad with +/− math, note, account chip, date picker.
+  - Custom categories: add, rename, recolor, icon, reorder, hide.
+  - Month view: summary card and records grouped by day.
+  - Offline SQLite plus two-way sync, with a sync status cloud.
+- **Money features** (627962c):
+  - Budgets, and repeating entries (weekly/monthly/yearly, end date, pause).
+  - Account balances, net worth, add/edit/archive accounts, transfers and per-account activity.
+  - Ledger Stats: donut, daily bars, top categories, change vs last month.
+  - Bills tab: year balance, "Coming up" and a monthly table.
+  - Savings: Free / 52-Week / 365-Day / Monthly plans with tick-off grids, deposits and withdrawals, and history.
+  - Me: shortcuts to Budgets, Repeating and Categories.
+- **Verified** in the web preview and the iPhone 18 Pro simulator. Checks pass: `tsc`, `expo lint`, `jest` (10 tests: money math and schedule dates), and `expo-doctor` (21/21).
+
+### In progress
+
+- Nothing half-built. `HANDOFF.md` itself is not committed yet.
+
+### Still open (not built in the real app)
+
+- **Yard port:** walking/animated dogs, dogs visiting when you log, Dog-ex, Closet, Yard Shop, Biscuit rewards. Wallet changes should go through server functions, because the `wallets` table is read-only for users.
+- **Receipt photos:** camera, the `receipts` bucket, on-device receipt scanning.
+- **Real sign-in:** Apple / Google / email linked to the guest account. Turn on Supabase "leaked password protection" then.
+- **Later:**
+  - Daily check-in, streaks, gifts and achievements.
+  - Reminders, Face ID lock and CSV export/import.
+  - Multiple books (the table exists, but there's no UI yet).
+  - Currency choice.
+  - Widgets.
+  - In-app purchases (RevenueCat), Sentry.
+  - EAS builds for real phones, TestFlight, and Play internal testing.
+- **Git:** `main` doesn't include the real app yet. Merge `phase-1-app-foundation` into `main` once the user approves. Local `main` is behind `origin/main`.
+
+## 4. Specifics relied on
+
+**Links and accounts**
+- GitHub: https://github.com/briamh/pawket (private).
+  - Branches: `main`, `feature/home-mockup`, `feature/dog-styles-wardrobe`, `phase-1-app-foundation`. Tag: `v2`.
+- Supabase project **`pawket`**:
+  - ref `zavrojhyxlqpttfppuiz`, region us-east-1, free plan, org "briamh's Org" (id gknrxidboxlbsawfazgb).
+  - URL: https://zavrojhyxlqpttfppuiz.supabase.co
+  - Anonymous sign-ins: ON.
+- Migrations (all applied), in `supabase/migrations/`:
+  - `20260927200000_init_ledger.sql`
+  - `20260927201000_index_entries_book.sql`
+  - `20260928120000_sync_support.sql`
+  - `20260928160000_money_features.sql`
+- Higgsfield: about 28 credits left.
+
+**Key app files** (`app/src/`)
+- `app/`: screens.
+  - Tabs: `(tabs)/index|ledger|bills|savings|me`.
+  - Sheets: `add`, `categories`, `category`, `budgets`, `budget`, `recurring`, `recurring-rule`, `account`, `account-edit`, `transfer`, `savings-plan`, `plan`.
+- `db/`:
+  - `schema.ts`: local migrations v1/v2 and the list of synced tables.
+  - `sync.tsx`: push/pull engine plus `useSync`.
+  - `ledger.ts`, `money.ts`, `recurring.ts`: data functions.
+  - `write.ts`: queue/softDelete helpers.
+  - `use-live-query.ts`, `events.ts`.
+- `lib/`: `supabase.ts`, `session.tsx` (guest sign-in), `money.ts` (cents helpers), `dates.ts` (schedule math), `art.ts` (generated by `scripts/export_app_assets.py`), `database.types.ts`.
+- `components/`: `ui.tsx`, `form.tsx`, `form-sheet.tsx`, `charts.tsx`, `date-picker.tsx`, `tab-bar.tsx`, `ledger-stats.tsx`, `ledger-accounts.tsx`.
+- Config: `app/app.json` (includes `expo-build-properties` → `ios.enableSceneSupport: true`), `app/metro.config.js` (WASM + COOP/COEP headers), `app/eas.json`, `app/.env` (gitignored; `.env.example` is committed).
+
+**Running**
+- Mockup: `npm --prefix mockup run dev -- --host`, then http://localhost:5173. Phones on the same Wi-Fi use http://192.168.0.36:5173. Deep links look like `?view=ledger|bills|closet|shop|loading|…`.
+- App (web plus the Metro server for the simulator): `cd app && npm run web` → http://localhost:8081. Launch config name: "pawket-app-web".
+- iOS rebuild (only after adding a native module): `cd app && LANG=en_US.UTF-8 npx expo run:ios --no-bundler`.
+- Simulator: iPhone 18 Pro, UDID `3D127E9F-0F5F-4609-8538-6FE9FC04257F`.
+  - Reopen the app with `exp+pawket://expo-development-client/?url=http%3A%2F%2Flocalhost%3A8081`.
+- Checks: `npx tsc --noEmit && npx expo lint && npm test && npx expo-doctor`.
+- Test guests in Supabase: web user `57edfb9a…` and simulator user `6cc25b55…`, plus a couple of stray test guests. They hold test data such as Rent, Boba Tea, a 52-Week plan and Japan trip. They can be cleared.
+
+**Gotchas**
+- iOS 27 SDK: needs the UIScene life cycle (the setting above).
+- Tabs: `<TabSlot detachInactiveScreens={false}>` plus `zIndex: 10` on the tab bar, or tabs won't switch on iOS 27.
+- Tab triggers must be written directly in `(tabs)/_layout.tsx`.
+- No tap handlers on SVG shapes, because they break on web. Use `Pressable` overlays.
+- `Bar` uses `flexGrow`, not `flex: 1`, or it collapses in columns.
+- The simulator tap tool drops taps sent less than about 1 s apart.
+- A cold simulator boot can show a blank screen for about a minute on first load.
+- Typed routes only regenerate while the dev server runs.
+- The iOS build must run from the space-free path.
+- Commits end with `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`. Never commit secrets.
+
+## 5. Exact next steps
+
+1. `cd /Users/brianhuang/VibeCode-App-1 && git status`. Confirm you're on `phase-1-app-foundation` at 627962c, then commit this `HANDOFF.md` if the user wants it saved.
+2. Start the dev server (`cd app && npm run web`) and open the simulator app with the URL above to confirm everything loads.
+3. Ask the user which step comes next (they approve each step before building):
+   - **(a) Yard port:** reproduce the mockup's yard in React Native (Reanimated + Gesture Handler + expo-image):
+     - Sticker/animated dogs with walk, look, scratch and sleep, plus drag.
+     - Dogs visiting on new-category expenses (max 3 a day).
+     - Biscuit rewards through a Supabase server function.
+     - Closet and Yard Shop, with new tables for owned items, outfits and visits.
+     - Art is already in `mockup/public/assets` (`pups/`, `items/`, `backdrops/`); export it with `scripts/export_app_assets.py`.
+   - **(b) Receipt photos:** expo-image-picker, upload to the `receipts` bucket at `<user_id>/<entry_id>.jpg`, the `entries.receipt_path` column, and a viewer.
+   - **(c) Sign-in:** Apple / Google / email linked to the guest account, plus turning on leaked-password protection.
+4. After each step: run the checks, verify in the web preview **and** the iOS simulator, commit to the branch, push, and update `HANDOFF.md`.
