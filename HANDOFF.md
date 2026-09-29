@@ -1,4 +1,4 @@
-# Pawket — context handoff (as of 2026-09-29)
+# Pawket — context handoff (as of 2026-09-29, after habit-loop step 4)
 
 Paste this into a new chat to continue. The project lives at `/Users/brianhuang/VibeCode-App-1` (a git repo).
 
@@ -38,6 +38,18 @@ Build **Pawket**, an English personal-budgeting app for **iPhone and Android**, 
 | Budgets are **monthly** (one overall plus optional per-category limits); warning at 80%, red when over | Matches the original app. |
 | A custom doodle **date picker** instead of a native module | Works on iOS, Android and web, and matches the art. |
 | The keypad keeps normal `onPress` (no touch-down hack) | Rapid-tap drops seen during testing were caused by the simulator tap tool, not the app. Taps spaced ~1–2 s apart all registered. |
+| **Habit loop** (design: `/Users/brianhuang/.claude/plans/don-t-build-right-now-wondrous-swan.md`): streaks, treats, friendship, milestone pups, budget mood | The user wants the app fun *and* useful. Tracking money **well** (not just often) is how you collect pups and outfits, Duolingo-style but warm. |
+| Notifications **always gentle**: at most 1 a day, only if today hasn't counted, pause after 7 quiet days | The user's choice. |
+| Neglect: hearts **fade slowly**, never below the level reached | The user's choice. Unlocks are never taken away. |
+| Treats come from daily logging, the Biscuit shop, the check-in calendar, and special treats (not built) | The user's choice. |
+| No-spend days count for the streak, **max 2 per rolling 7 days** | The user said more is "not realistic". |
+| Rewards are paid **per day, never per entry** | So logging junk entries earns nothing. |
+| **Currencies are server-owned** (Biscuits, treats = `wallets.kibble`, dog sitters) and change only in SECURITY DEFINER functions | Balances can't be edited from a phone. |
+| The app picks which pups visit (`dogsForDay`, seeded by user and day); the server records it | No server-side shuffle needed. Tampering only changes the user's own collection. |
+| A milestone pup earned today joins visits **tomorrow** (`unlockedBefore`) | Unlocking mid-day would reshuffle today's visitors. |
+| The new breeds are **sticker-only**: `drawStyle()` draws them as stickers in Animated mode | Animated sprite sheets aren't made yet. |
+| The yard chip shows **money left** ("$15.82 left" / "$X over budget") | "Budget 84%" confused the user. It now matches the Ledger. |
+| The user works in **ponytail** mode (shortest working solution, minimal prose) and approves each step with "go" | User preference. |
 
 ## 3. Current state
 
@@ -148,7 +160,9 @@ Build **Pawket**, an English personal-budgeting app for **iPhone and Android**, 
   - `20260929180000_paw_streak.sql`
   - `20260929200000_friendship.sql`
   - `20260929220000_unlocks.sql`
-- Higgsfield: about 28 credits left.
+- Higgsfield: the user has **Plus** (~990 credits left), so art doesn't need rationing.
+  - New icons are drawn as a 2×2 sheet with `art/icons/sheet_ui.png` as the style reference; new pups with `art/dogs/samoyed.png` + `shiba.png` as references on a flat `#C9D6E3` background.
+  - Cut-outs go through `cut_background` in `scripts/export_assets.py`, then `python3 scripts/export_app_assets.py`.
 
 **Key app files** (`app/src/`)
 - `app/`: screens.
@@ -187,14 +201,37 @@ Build **Pawket**, an English personal-budgeting app for **iPhone and Android**, 
 - On web, `TabSlot` must keep `detachInactiveScreens` on: with it off, react-native-screens drops each tab's size and hiding. Native keeps it off (iOS 27 fix above).
 - React Compiler is on. Gesture-handler v2 builds gestures during render, so `YardPup` opts out (`'use no memo'` + a scoped eslint-disable). Elsewhere keep renders pure (no refs, `Math.random`, `Date.now`).
 - The browser pane's mobile viewport emulation reports a taller window than it shows; test web at the pane's own size.
+- The dev server gets stopped between sessions. The simulator then runs a cached bundle and new images show blank, so restart it first: `preview_start {name: "pawket-app-web"}`.
+- `app/src/lib/database.types.ts` is edited by hand to match each migration (there's no type-generation step).
+- These must match between app and server:
+  - `WEEK_REWARDS` (`components/streak-week.tsx`) ↔ `_count_day`
+  - `FRIEND_LEVELS` (`lib/pups.ts`) ↔ `_level`
+  - Prices in `lib/pups.ts` ↔ `public.shop_items` (treat 15, sitter 60)
+- To test SQL functions, run them inside a `do $$ … raise exception … $$` block: it rolls back, and the results come back in the error message. Scratch guest: `effe0d4d…`.
+- The simulator guest (`6cc25b55…`) has a 7-day streak, Golden unlocked, and a $100 budget (pups "worried").
 - Commits end with `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`. Never commit secrets.
 
 ## 5. Exact next steps
 
-1. `cd /Users/brianhuang/VibeCode-App-1 && git status`. Confirm you're on `phase-1-app-foundation` with the yard commit on top.
-2. Start the dev server (`cd app && npm run web`) and open the simulator app with the URL above to confirm everything loads.
-3. Ask the user which step comes next (they approve each step before building):
-   - **(a) Yard extras** from the "not ported yet" list, if they want them.
-   - **(b) Receipt photos:** expo-image-picker, upload to the `receipts` bucket at `<user_id>/<entry_id>.jpg`, the `entries.receipt_path` column, and a viewer.
-   - **(c) Sign-in:** Apple / Google / email linked to the guest account, plus turning on leaked-password protection.
-4. After each step: run the checks, verify in the web preview **and** the iOS simulator, commit to the branch, push, and update `HANDOFF.md`.
+1. `cd /Users/brianhuang/VibeCode-App-1 && git status && git log --oneline -1`. Expect a clean tree on `phase-1-app-foundation`.
+2. Start the dev server (`preview_start {name: "pawket-app-web"}`) and reopen the simulator app with the URL above to confirm it loads.
+3. Tell the user the plan for **habit-loop step 5: gentle reminders + receipt photos** and **wait for "go"**. Suggested plan:
+   - **Install:** `cd app && npx expo install expo-notifications expo-image-picker`. Add their config plugins in `app/app.json` with gentle permission text (camera and photos for receipts, notifications).
+   - **Rebuild iOS once:** `LANG=en_US.UTF-8 npx expo run:ios --no-bundler`. Tell the user it takes about 5 minutes.
+   - **Reminders:** local only, no push server.
+     - Setting: on/off plus a time, default 8pm, in the Me screen.
+     - Ask for permission *after* the first visit welcome, not at launch.
+     - Whenever the app opens or `yard.today` becomes counted: cancel everything and schedule one reminder for each of the next 7 days, skipping today if it already counts. This gives "pause after 7 quiet days" for free.
+     - Text comes from yesterday's pup, e.g. "Mochi saved you a spot 🐾".
+   - **Receipt photos:** a camera/photo button on the add sheet (`app/add.tsx`).
+     - Resize the image, upload it to the `receipts` bucket at `<user_id>/<entry_id>.jpg`, and set `entries.receipt_path` through the normal outbox write.
+     - Show a thumbnail on ledger rows and a full-screen viewer. Offline: say "uploads when online" or queue it.
+     - Design reference: `mockup/src/components/ReceiptPhoto.jsx`.
+     - Optional: +1 Biscuit per receipt, via a server function only.
+   - **Verify:**
+     - Schedule a reminder, log an entry, and confirm it's cancelled (`getAllScheduledNotificationsAsync`).
+     - Attach a receipt on iOS and on web, confirm it's in storage, and view it.
+4. Then offer **step 6: sign-in** (Apple / Google / email linked to the guest account, plus turning on leaked-password protection), or the open items above, and let the user pick.
+5. After each step: run the checks, verify on web **and** the iOS simulator, commit, push, and update this file.
+
+Before using any Expo API, read `app/AGENTS.md` (it says to fetch the Expo v57 docs first).
