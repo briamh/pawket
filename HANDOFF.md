@@ -106,7 +106,7 @@ Build **Pawket**, an English personal-budgeting app for **iPhone and Android**, 
     - **happy** below 80%;
     - **worried** from 80% (pups look around, "!");
     - **glum** when over (pups sit and nap, "…", and only perk up when tapped).
-  - The visits chip shows "Budget N%" in the mood colour.
+  - The visits chip shows what's left of the overall budget ("$15.82 left", or "$X over budget"), the same figure as the Ledger, in the mood colour.
   - Tapped pups talk about the real numbers ("Coffee budget: $12.00 left (30%)"): always when it's tight, otherwise half the time. With no budget set they suggest making one.
   - Next habit-loop steps: 5 notifications + receipts (one rebuild), 6 sign-in. Still open from the design: month-end report card, savings-step cheer. Also still open: animated sheets for the 5 new breeds, special treats that attract a breed, Lv3 signature outfits.
 - **Verified** in the web preview and the iPhone 18 Pro simulator. Checks pass: `tsc`, `expo lint`, `jest` (13 tests: money math, schedule dates, pup shuffle). `expo-doctor` 21/21 after the 2026-09-29 Expo patch updates.

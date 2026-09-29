@@ -13,7 +13,12 @@ describe('budgetMood', () => {
   })
 
   it('uses the worst category when there is no overall budget', () => {
-    expect(budgetMood([coffee(4500)])).toEqual({ mood: 'worried', used: null })
+    expect(budgetMood([coffee(4500)])).toEqual({ mood: 'worried', left: null })
+  })
+
+  it('reports what is left of the overall budget, like the Ledger', () => {
+    expect(budgetMood([overall(84180)]).left).toBe(15820)
+    expect(budgetMood([overall(120000)]).left).toBe(-20000)
     expect(budgetMood([]).mood).toBe('happy')
   })
 })

@@ -10,12 +10,16 @@ type BudgetLine = { category_id: string | null; category_name: string | null; am
 const moodOf = (b: BudgetLine): Mood => (b.spent_cents > b.amount_cents ? 'glum' : b.spent_cents >= b.amount_cents * 0.8 ? 'worried' : 'happy')
 const RANK: Record<Mood, number> = { happy: 0, worried: 1, glum: 2 }
 
-/** The yard's mood: the overall budget if there is one, else the worst category budget. */
-export function budgetMood(budgets: BudgetLine[]): { mood: Mood; used: number | null } {
+/**
+ * The yard's mood: the overall budget if there is one, else the worst category
+ * budget. `left` is what's left of the overall budget (negative when over),
+ * the same figure the Ledger shows.
+ */
+export function budgetMood(budgets: BudgetLine[]): { mood: Mood; left: number | null } {
   const overall = budgets.find((b) => !b.category_id)
-  if (overall) return { mood: moodOf(overall), used: overall.spent_cents / overall.amount_cents }
+  if (overall) return { mood: moodOf(overall), left: overall.amount_cents - overall.spent_cents }
   const worst = budgets.map(moodOf).sort((a, b) => RANK[b] - RANK[a])[0]
-  return { mood: worst ?? 'happy', used: null }
+  return { mood: worst ?? 'happy', left: null }
 }
 
 /** Things a pup can say about this month's money, most urgent first. */

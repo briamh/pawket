@@ -18,6 +18,7 @@ import { listBudgetsForMonth } from '@/db/money'
 import { getWelcomed, markWelcomed, todaysVisits } from '@/db/visits'
 import { backdrops, icons, pups, stickers, type IconName } from '@/lib/art'
 import { budgetMood, moneyLines as talkAbout } from '@/lib/budget-talk'
+import { formatCents } from '@/lib/money'
 import { toDay } from '@/lib/dates'
 import { backdropById, dogById, DOGS, friendLevel, MAX_DAILY_VISITS, type Dog } from '@/lib/pups'
 import { useSession } from '@/lib/session'
@@ -73,7 +74,7 @@ export default function Home() {
   const budgets = useLiveQuery(`budgets:${now.getFullYear()}-${now.getMonth()}`, ['budgets', 'entries', 'categories'], (d) =>
     listBudgetsForMonth(d, now.getFullYear(), now.getMonth()),
   ).data
-  const { mood, used } = useMemo(() => budgetMood(budgets ?? []), [budgets])
+  const { mood, left } = useMemo(() => budgetMood(budgets ?? []), [budgets])
   const moneyLines = useMemo(() => talkAbout(budgets ?? []), [budgets])
 
   const [welcomed, setWelcomed] = useState<string[] | null>(null)
@@ -216,9 +217,9 @@ export default function Home() {
             ? `${inYard.length}/${MAX_DAILY_VISITS} pups visited today`
             : 'Log an expense to invite a pup'}
         </T>
-        {used !== null && (
+        {left !== null && (
           <T variant="small" style={{ color: MOOD_COLOR[mood] }}>
-            · Budget {Math.round(used * 100)}%
+            · {left < 0 ? `${formatCents(-left)} over budget` : `${formatCents(left)} left`}
           </T>
         )}
       </View>
