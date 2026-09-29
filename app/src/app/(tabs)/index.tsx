@@ -7,7 +7,7 @@ import { ScrollView } from 'react-native-gesture-handler'
 import Animated, { FadeIn, FadeOut, useAnimatedScrollHandler, useSharedValue, ZoomIn } from 'react-native-reanimated'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
-import { Pup } from '@/components/pup'
+import { drawStyle, Pup } from '@/components/pup'
 import { Sky, sunBox, useParallax } from '@/components/sky'
 import { StreakWeek } from '@/components/streak-week'
 import { Bar, BiscuitPill, T } from '@/components/ui'
@@ -17,7 +17,7 @@ import { useLiveQuery } from '@/db/use-live-query'
 import { getWelcomed, markWelcomed, todaysVisits } from '@/db/visits'
 import { backdrops, icons, pups, stickers, type IconName } from '@/lib/art'
 import { toDay } from '@/lib/dates'
-import { backdropById, dogsForDay, DOGS, friendLevel, MAX_DAILY_VISITS, type Dog } from '@/lib/pups'
+import { backdropById, dogById, DOGS, friendLevel, MAX_DAILY_VISITS, type Dog } from '@/lib/pups'
 import { useSession } from '@/lib/session'
 import { useYard, type DayReward, type PupStyle } from '@/lib/yard'
 import { border, colors, fonts, radius, shadow } from '@/theme'
@@ -42,7 +42,6 @@ export default function Home() {
   const db = useSQLiteContext()
   const session = useSession()
   const yard = useYard()
-  const userId = session.status === 'ready' ? session.session.user.id : null
   const backdrop = backdropById(yard.backdrop)
   const worldW = Math.round(height * ART_ASPECT)
   const startX = Math.max(0, worldW * 0.395 - width / 2) // opens centred on the dog house
@@ -59,10 +58,11 @@ export default function Home() {
   // Today's visitors: the first three expense categories, each with its pup.
   const day = toDay(new Date())
   const visits = useLiveQuery(`visits:${day}`, ['entries', 'categories'], (d) => todaysVisits(d)).data
-  const visitors = useMemo(() => {
-    const dogs = userId ? dogsForDay(userId, day) : DOGS
-    return (visits ?? []).map((v, i) => ({ ...v, dog: dogs[i] }))
-  }, [visits, userId, day])
+  const dogsToday = yard.dogsToday
+  const visitors = useMemo(
+    () => (dogsToday.length ? (visits ?? []).map((v, i) => ({ ...v, dog: dogsToday[i] })) : []),
+    [visits, dogsToday],
+  )
 
   const [welcomed, setWelcomed] = useState<string[] | null>(null)
   useEffect(() => {
@@ -143,9 +143,9 @@ export default function Home() {
           <Image key={backdrop.id} source={backdrops[backdrop.art]} style={StyleSheet.absoluteFill} contentFit="cover" transition={250} />
           {inYard.map((v, i) => (
             <YardPup
-              key={`${v.dog.id}-${yard.style}`}
+              key={`${v.dog.id}-${drawStyle(v.dog.id, yard.style)}`}
               dog={v.dog}
-              style={yard.style}
+              style={drawStyle(v.dog.id, yard.style)}
               outfit={yard.outfits[v.dog.id]}
               slot={i}
               worldW={worldW}
@@ -237,6 +237,9 @@ export default function Home() {
 
       {arriving && <VisitModal dog={arriving.dog} category={arriving.name} style={yard.style} onWelcome={welcome} />}
       {!arriving && yard.reward && <RewardModal reward={yard.reward} onClose={yard.dismissReward} />}
+      {!arriving && !yard.reward && yard.newUnlocks[0] && (
+        <UnlockModal dog={dogById(yard.newUnlocks[0])} style={yard.style} onClose={yard.dismissUnlock} />
+      )}
       {switching && <SwitchLoader to={switching} />}
     </View>
   )
@@ -349,6 +352,39 @@ function VisitModal({ dog, category, style, onWelcome }: { dog: Dog; category: s
           </T>
           <Pressable onPress={onWelcome} accessibilityRole="button" style={({ pressed }) => [styles.butterBtn, pressed && { transform: [{ scale: 0.97 }] }]}>
             <T variant="title">Welcome in! 🦴 +5</T>
+          </Pressable>
+        </Animated.View>
+      </Pressable>
+    </Modal>
+  )
+}
+
+/** A milestone pup was just earned. */
+function UnlockModal({ dog, style, onClose }: { dog: Dog; style: PupStyle; onClose: () => void }) {
+  return (
+    <Modal transparent animationType="fade" onRequestClose={onClose}>
+      <Pressable style={styles.scrim} onPress={onClose}>
+        <Animated.View entering={ZoomIn.springify().damping(14)} style={styles.card}>
+          <View style={[styles.ribbon, { backgroundColor: colors.mintDeep }]}>
+            <T variant="title" style={{ color: '#fff' }}>
+              New pup unlocked!
+            </T>
+          </View>
+          <View style={styles.visitArt}>
+            <Pup dog={dog} pose="happy" width={150} style={style} />
+            <View style={styles.newTag}>
+              <T style={styles.newText}>{dog.rarity.toUpperCase()}</T>
+            </View>
+          </View>
+          <T style={styles.visitText}>
+            You earned it: <T variant="bodyBold">{dog.unlock}</T>. <T variant="bodyBold">{dog.name}</T> the {dog.breed} starts
+            visiting tomorrow — log something new to meet them.
+          </T>
+          <T variant="hand" style={styles.quote}>
+            “{dog.lines[0]}”
+          </T>
+          <Pressable onPress={onClose} accessibilityRole="button" style={({ pressed }) => [styles.butterBtn, pressed && { transform: [{ scale: 0.97 }] }]}>
+            <T variant="title">{"Can't wait!"}</T>
           </Pressable>
         </Animated.View>
       </Pressable>

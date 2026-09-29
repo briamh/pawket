@@ -17,6 +17,12 @@
     "dachshund": {"head": [0.23, 0.22], "headW": 0.26, "eyes": [0.24, 0.34], "eyesW": 0.2, "neck": [0.3, 0.55], "neckW": 0.2, "rot": 0},
     "pug": {"head": [0.39, 0.07], "headW": 0.62, "eyes": [0.36, 0.25], "eyesW": 0.48, "neck": [0.4, 0.46], "neckW": 0.5, "rot": 0},
     "husky": {"head": [0.46, 0.151], "headW": 0.537, "eyes": [0.46, 0.323], "eyesW": 0.394, "neck": [0.46, 0.576], "neckW": 0.573, "rot": 0}
+,
+    "golden": {"head": [0.62, 0.12], "headW": 0.52, "eyes": [0.66, 0.2], "eyesW": 0.36, "neck": [0.58, 0.5], "neckW": 0.55, "rot": 0},
+    "beagle": {"head": [0.66, 0.08], "headW": 0.46, "eyes": [0.69, 0.21], "eyesW": 0.36, "neck": [0.66, 0.5], "neckW": 0.45, "rot": 0},
+    "frenchie": {"head": [0.52, 0.2], "headW": 0.55, "eyes": [0.52, 0.36], "eyesW": 0.62, "neck": [0.52, 0.61], "neckW": 0.62, "rot": 0},
+    "poodle": {"head": [0.55, 0.08], "headW": 0.48, "eyes": [0.61, 0.37], "eyesW": 0.34, "neck": [0.58, 0.53], "neckW": 0.45, "rot": 0},
+    "bernese": {"head": [0.65, 0.08], "headW": 0.5, "eyes": [0.71, 0.22], "eyesW": 0.34, "neck": [0.66, 0.5], "neckW": 0.58, "rot": 0}
   },
   "items": {
     "sunglasses": {"slot": "eyes", "pivot": [0.5, 0.45], "scale": 1.15, "tilt": 0},

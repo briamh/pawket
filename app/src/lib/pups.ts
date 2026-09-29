@@ -8,10 +8,12 @@ export type Dog = {
   id: DogId
   name: string
   breed: string
-  rarity: 'Common' | 'Uncommon' | 'Rare'
+  rarity: 'Common' | 'Uncommon' | 'Rare' | 'Legendary'
   /** yard width in points */
   width: number
   lines: string[]
+  /** milestone pups: how to earn them (the server checks, in _check_unlocks) */
+  unlock?: string
 }
 
 export const DOGS: Dog[] = [
@@ -101,10 +103,77 @@ export const DOGS: Dog[] = [
   },
 ]
 
-export const dogById = (id: string) => DOGS.find((d) => d.id === id) ?? DOGS[0]
+/** Milestone pups: they join the daily visits once earned. */
+export const MILESTONE_DOGS: Dog[] = [
+  {
+    id: 'golden',
+    name: 'Honey',
+    breed: 'Golden Retriever',
+    rarity: 'Uncommon',
+    width: 124,
+    unlock: 'Keep a 7-day Paw Streak',
+    lines: [
+      'Seven days in a row? I fetched you a gold star!',
+      'Good habits are my favourite toy.',
+      'I would bring you the whole budget if I could carry it.',
+    ],
+  },
+  {
+    id: 'beagle',
+    name: 'Scout',
+    breed: 'Beagle',
+    rarity: 'Common',
+    width: 120,
+    unlock: 'Log 50 entries',
+    lines: [
+      'I sniffed out every receipt. Fifty of them!',
+      'My nose says… you spent a little on snacks.',
+      'Adventure budget: packed and ready.',
+    ],
+  },
+  {
+    id: 'frenchie',
+    name: 'Baguette',
+    breed: 'French Bulldog',
+    rarity: 'Rare',
+    width: 104,
+    unlock: 'Finish a month under your budget',
+    lines: [
+      'Under budget? Très magnifique.',
+      'I only spend on the finer things. Like naps.',
+      'A penny saved is a croissant earned.',
+    ],
+  },
+  {
+    id: 'poodle',
+    name: 'Bonbon',
+    breed: 'Toy Poodle',
+    rarity: 'Rare',
+    width: 112,
+    unlock: 'Make 3 pups friendship level 3',
+    lines: [
+      'Your friends told me all about you!',
+      'Curly fur, tidy finances.',
+      'Friendship is the best investment, darling.',
+    ],
+  },
+  {
+    id: 'bernese',
+    name: 'Maple',
+    breed: 'Bernese Mountain Dog',
+    rarity: 'Legendary',
+    width: 128,
+    unlock: 'Keep a 30-day Paw Streak',
+    lines: [
+      'Thirty days! I climbed a whole mountain to see you.',
+      'Slow and steady fills the savings jar.',
+      'I am big, fluffy and extremely proud of you.',
+    ],
+  },
+]
 
-/** Undiscovered pups, shown as silhouettes in the Dog-ex. */
-export const LOCKED_DOGS = ['Golden', 'Frenchie', 'Beagle', 'Poodle', 'Bernese']
+export const ALL_DOGS = [...DOGS, ...MILESTONE_DOGS]
+export const dogById = (id: string) => ALL_DOGS.find((d) => d.id === id) ?? DOGS[0]
 
 export type Slot = 'head' | 'eyes' | 'neck'
 export type ItemId = 'sunglasses' | 'partyhat' | 'beanie' | 'flowercrown' | 'bowtie' | 'scarf' | 'wizardhat' | 'crown'
@@ -189,8 +258,9 @@ export function friendLevel(hearts: number) {
 /**
  * Which pups visit on a given day, in arrival order. It's a shuffle seeded by
  * the user and the day, so every device shows the same pups without storing them.
+ * Earned milestone pups join the pool; `firstUp` (earned but never met) come first.
  */
-export function dogsForDay(userId: string, day: string): Dog[] {
+export function dogsForDay(userId: string, day: string, unlocked: string[] = [], firstUp: string[] = []): Dog[] {
   let seed = 2166136261
   for (const ch of `${userId}:${day}`) seed = Math.imul(seed ^ ch.charCodeAt(0), 16777619)
   const random = () => {
@@ -199,10 +269,11 @@ export function dogsForDay(userId: string, day: string): Dog[] {
     t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296
   }
-  const dogs = [...DOGS]
+  const dogs = [...DOGS, ...MILESTONE_DOGS.filter((d) => unlocked.includes(d.id))]
   for (let i = dogs.length - 1; i > 0; i--) {
     const j = Math.floor(random() * (i + 1))
     ;[dogs[i], dogs[j]] = [dogs[j], dogs[i]]
   }
-  return dogs
+  const early = (d: Dog) => (firstUp.includes(d.id) ? 0 : 1)
+  return dogs.sort((a, b) => early(a) - early(b)) // stable, so the shuffle holds otherwise
 }

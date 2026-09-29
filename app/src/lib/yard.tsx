@@ -4,7 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import { useSync } from '@/db/sync'
 
 import { toDay } from './dates'
-import { BACKDROPS, dogsForDay, ITEMS, type BackdropId, type ItemId, type Outfit } from './pups'
+import { BACKDROPS, dogsForDay, ITEMS, type BackdropId, type Dog, type ItemId, type Outfit } from './pups'
 import { useSession } from './session'
 import { supabase } from './supabase'
 
@@ -30,8 +30,12 @@ type YardData = {
   noSpendLeft: number
   /** hearts per pup, and the day it was last fed (YYYY-MM-DD) */
   friends: Partial<Record<string, Friend>>
-  /** pups that have visited at least once */
+  /** pups that have visited at least once, and those met before today */
   met: string[]
+  metBefore: string[]
+  /** milestone pups earned (golden, beagle, …), and those earned before today */
+  unlocked: string[]
+  unlockedBefore: string[]
 }
 
 export type Friend = { hearts: number; last_fed: string | null }
@@ -40,7 +44,11 @@ export type FeedResult = { hearts: number; level: number; level_up: boolean }
 /** What counting today paid out, for the celebration. */
 export type DayReward = { streak: number; slot: number; treats: number; biscuits: number; sitter: boolean }
 
-type StreakState = Pick<YardData, 'biscuits' | 'treats' | 'sitters' | 'streak' | 'today'> & { no_spend_left: number; paid: DayReward | null }
+type StreakState = Pick<YardData, 'biscuits' | 'treats' | 'sitters' | 'streak' | 'today'> & {
+  no_spend_left: number
+  paid: DayReward | null
+  unlocked: string[]
+}
 
 type YardContextValue = YardData & {
   owns: (id: string) => boolean
@@ -57,6 +65,11 @@ type YardContextValue = YardData & {
   /** Today's reward, until the celebration is dismissed. */
   reward: DayReward | null
   dismissReward: () => void
+  /** today's visitors in arrival order (the first three come) */
+  dogsToday: Dog[]
+  /** milestone pups just earned, until their celebration is dismissed */
+  newUnlocks: string[]
+  dismissUnlock: () => void
 }
 
 const EMPTY: YardData = {
@@ -72,6 +85,9 @@ const EMPTY: YardData = {
   noSpendLeft: 2,
   friends: {},
   met: [],
+  metBefore: [],
+  unlocked: [],
+  unlockedBefore: [],
 }
 const FREE = new Set<string>([...ITEMS, ...BACKDROPS].filter((i) => i.price === 0).map((i) => i.id))
 
@@ -86,12 +102,15 @@ export function useYard() {
 const timeZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone
 
 // The server records which pup came for each visit, in the app's arrival order.
-const visitArgs = (userId: string) => ({ p_tz: timeZone(), p_dogs: dogsForDay(userId, toDay(new Date())).map((d) => d.id) })
+const visitArgs = (dogsKey: string) => ({ p_tz: timeZone(), p_dogs: dogsKey ? dogsKey.split(',') : [] })
 
-/** Every pup that has visited, or null if offline. */
+/** Pups that have visited (ever, and before today), or null if offline. */
 async function metDogs() {
-  const { data, error } = await supabase.from('pup_visits').select('dog').not('dog', 'is', null)
-  return error ? null : [...new Set(data.map((v) => v.dog as string))]
+  const { data, error } = await supabase.from('pup_visits').select('dog, day').not('dog', 'is', null)
+  if (error) return null
+  const today = toDay(new Date())
+  const dogs = (rows: typeof data) => [...new Set(rows.map((v) => v.dog as string))]
+  return { met: dogs(data), metBefore: dogs(data.filter((v) => v.day < today)) }
 }
 
 export function YardProvider({ children }: { children: ReactNode }) {
@@ -101,6 +120,7 @@ export function YardProvider({ children }: { children: ReactNode }) {
   const userId = session.status === 'ready' ? session.session.user.id : null
   const [data, setData] = useState<YardData>(EMPTY)
   const [reward, setReward] = useState<DayReward | null>(null)
+  const [newUnlocks, setNewUnlocks] = useState<string[]>([])
   const cacheKey = `yard:${userId}`
 
   const update = useCallback(
@@ -120,14 +140,15 @@ export function YardProvider({ children }: { children: ReactNode }) {
     ;(async () => {
       const cached = await db.getFirstAsync<{ value: string }>('select value from meta where key = ?', cacheKey)
       if (cached && !cancelled) setData({ ...EMPTY, ...JSON.parse(cached.value) })
-      const [profile, owned, wallet, friends, visits] = await Promise.all([
+      const [profile, owned, wallet, friends, visits, unlocks] = await Promise.all([
         supabase.from('profiles').select('backdrop, outfits, pup_style').eq('id', userId).maybeSingle(),
         supabase.from('owned_items').select('item_id'),
         supabase.from('wallets').select('biscuits, kibble, sitters').eq('user_id', userId).maybeSingle(),
         supabase.from('friendships').select('dog, hearts, last_fed'),
         metDogs(),
+        supabase.from('unlocks').select('key, created_at'),
       ])
-      if (cancelled || profile.error || owned.error || wallet.error || friends.error) return
+      if (cancelled || profile.error || owned.error || wallet.error || friends.error || unlocks.error) return
       update({
         biscuits: wallet.data?.biscuits ?? null,
         treats: wallet.data?.kibble ?? 0,
@@ -137,7 +158,10 @@ export function YardProvider({ children }: { children: ReactNode }) {
         outfits: (profile.data?.outfits as YardData['outfits']) ?? {},
         style: (profile.data?.pup_style as PupStyle) ?? 'sticker',
         friends: Object.fromEntries((friends.data ?? []).map(({ dog, ...f }) => [dog, f])),
-        ...(visits && { met: visits }),
+        unlocked: unlocks.data.map((u) => u.key),
+        // a pup earned today starts visiting tomorrow, so today's visitors never reshuffle
+        unlockedBefore: unlocks.data.filter((u) => toDay(new Date(u.created_at)) < toDay(new Date())).map((u) => u.key),
+        ...visits,
       })
     })()
     return () => {
@@ -145,33 +169,55 @@ export function YardProvider({ children }: { children: ReactNode }) {
     }
   }, [db, userId, cacheKey, update])
 
+  // Newly earned milestone pups: remember them and queue their celebration.
+  const addUnlocks = useCallback(
+    (keys: string[] | undefined) => {
+      if (!keys?.length) return
+      setData((d) => ({ ...d, unlocked: [...new Set([...d.unlocked, ...keys])] }))
+      setNewUnlocks((n) => [...n, ...keys])
+    },
+    [],
+  )
+
   const applyStreak = useCallback(
-    ({ no_spend_left, paid, ...rest }: StreakState) => {
+    ({ no_spend_left, paid, unlocked, ...rest }: StreakState) => {
       update({ ...rest, noSpendLeft: no_spend_left })
       if (paid) setReward(paid)
+      addUnlocks(unlocked)
     },
-    [update],
+    [update, addUnlocks],
   )
+
+  // Today's pups. Keyed by strings so the list only changes when the facts do.
+  const day = toDay(new Date())
+  const unlockedKey = data.unlockedBefore.join(',')
+  const metBeforeKey = data.metBefore.join(',')
+  const dogsToday = useMemo(() => {
+    if (!userId) return []
+    const unlocked = unlockedKey ? unlockedKey.split(',') : []
+    const metBefore = metBeforeKey.split(',')
+    return dogsForDay(userId, day, unlocked, unlocked.filter((k) => !metBefore.includes(k)))
+  }, [userId, day, unlockedKey, metBeforeKey])
+  const dogsKey = dogsToday.map((d) => d.id).join(',')
 
   const claimVisits = useCallback(async () => {
     if (!userId) return
-    const { data: biscuits, error } = await supabase.rpc('claim_visits', visitArgs(userId))
+    const { data: biscuits, error } = await supabase.rpc('claim_visits', visitArgs(dogsKey))
     if (error) return
-    const met = await metDogs()
-    update({ biscuits, ...(met && { met }) })
-  }, [userId, update])
+    update({ biscuits, ...(await metDogs()) })
+  }, [userId, dogsKey, update])
 
   // Entries logged offline count once they reach the server: pay visits, then the day.
   useEffect(() => {
     if (!userId || !sync.lastSyncedAt) return
     supabase
-      .rpc('claim_visits', visitArgs(userId))
+      .rpc('claim_visits', visitArgs(dogsKey))
       .then(() => Promise.all([supabase.rpc('claim_day', { p_tz: timeZone() }), metDogs()]))
       .then(([{ data: state, error }, met]) => {
-        if (met) update({ met })
+        if (met) update(met)
         if (!error && state) applyStreak(state as StreakState)
       })
-  }, [userId, sync.lastSyncedAt, update, applyStreak])
+  }, [userId, sync.lastSyncedAt, dogsKey, update, applyStreak])
 
   const value = useMemo<YardContextValue>(() => {
     const owns = (id: string) => FREE.has(id) || data.owned.includes(id)
@@ -192,6 +238,9 @@ export function YardProvider({ children }: { children: ReactNode }) {
       claimVisits,
       reward,
       dismissReward: () => setReward(null),
+      dogsToday,
+      newUnlocks,
+      dismissUnlock: () => setNewUnlocks((n) => n.slice(1)),
       markNoSpend: async () => {
         const { data: state, error } = await supabase.rpc('mark_no_spend', { p_tz: timeZone() })
         if (error) throw new Error(/limit/.test(error.message) ? 'Only 2 no-spend days a week' : "Couldn't save. Check your connection.")
@@ -205,8 +254,9 @@ export function YardProvider({ children }: { children: ReactNode }) {
           if (/not visiting/.test(error.message)) throw new Error('Still arriving… try again in a moment')
           throw new Error("Couldn't feed. Check your connection.")
         }
-        const r = result as FeedResult & { treats: number; biscuits: number; last_fed: string }
+        const r = result as FeedResult & { treats: number; biscuits: number; last_fed: string; unlocked: string[] }
         update({ treats: r.treats, biscuits: r.biscuits, friends: { ...data.friends, [dogId]: { hearts: r.hearts, last_fed: r.last_fed } } })
+        addUnlocks(r.unlocked)
         return r
       },
       buy: async (id) => {
@@ -231,7 +281,7 @@ export function YardProvider({ children }: { children: ReactNode }) {
       },
       setStyle: (style) => saveProfile({ style }, { pup_style: style }),
     }
-  }, [data, reward, userId, update, claimVisits, applyStreak])
+  }, [data, reward, newUnlocks, dogsToday, userId, update, claimVisits, applyStreak, addUnlocks])
 
   return <YardContext.Provider value={value}>{children}</YardContext.Provider>
 }

@@ -623,6 +623,24 @@ export type Database = {
           },
         ]
       }
+      unlocks: {
+        Row: {
+          created_at: string
+          key: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          key: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          key?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       wallets: {
         Row: {
           biscuits: number

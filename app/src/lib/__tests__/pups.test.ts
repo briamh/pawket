@@ -11,6 +11,13 @@ describe('dogsForDay', () => {
     expect(new Set(dogsForDay('user-a', '2026-09-29').map((d) => d.id)).size).toBe(DOGS.length)
   })
 
+  it('adds earned milestone pups, and brings unmet ones first', () => {
+    const dogs = dogsForDay('user-a', '2026-09-29', ['golden', 'poodle'], ['poodle'])
+    expect(dogs).toHaveLength(DOGS.length + 2)
+    expect(dogs[0].id).toBe('poodle')
+    expect(dogs.some((d) => d.id === 'bernese')).toBe(false)
+  })
+
   it('changes from day to day', () => {
     const week = ['23', '24', '25', '26', '27', '28', '29'].map((d) => dogsForDay('user-a', `2026-09-${d}`)[0].id)
     expect(new Set(week).size).toBeGreaterThan(1)

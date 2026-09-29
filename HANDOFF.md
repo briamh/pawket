@@ -90,7 +90,18 @@ Build **Pawket**, an English personal-budgeting app for **iPhone and Android**, 
   - The Dog-ex shows met pups (from `pup_visits.dog`) with level and hearts, and the rest as silhouettes.
   - Server: `friendships` table, `feed_pup(dog, tz)`, `claim_visits(tz, dogs)` (records which pup came; the app passes `dogsForDay`), `buy_item('treat')`. `FRIEND_LEVELS` in `pups.ts` must match `_level`.
   - Not built yet from the design: Lv1 lines, Lv3 signature outfits (need art), Lv4 resident pups, Lv5 gold frame.
-  - Next habit-loop steps: 3 unlocks + 5 breeds, 4 budget-mood pups, 5 notifications + receipts (one rebuild), 6 sign-in.
+- **Habit loop step 3: Milestone pups** (2026-09-29).
+  - 5 new breeds (Higgsfield stickers; raw art in `art/dogs/raw`, cut out by `cut_background` in `scripts/export_assets.py`), with outfit anchors in `mockup/src/anchors.json`:
+    - Honey (Golden): 7-day streak
+    - Scout (Beagle): 50 entries
+    - Baguette (Frenchie): a month under budget
+    - Bonbon (Poodle): 3 pups at friendship Lv3
+    - Maple (Bernese, Legendary): 30-day streak
+  - Server: `unlocks` table; `_check_unlocks` runs in `claim_day` and `feed_pup`, which return `unlocked`.
+  - App: "New pup unlocked!" pop-up; the Dog-ex shows 🔒 goals.
+  - A pup earned today joins the visit pool tomorrow (`unlockedBefore`), and comes first until met, so today's visitors never reshuffle.
+  - The new breeds have no animated poses yet: `drawStyle()` in `components/pup.tsx` draws them as stickers in Animated mode.
+  - Next habit-loop steps: 4 budget-mood pups, 5 notifications + receipts (one rebuild), 6 sign-in. Also still open: animated sheets for the 5 new breeds, special treats that attract a breed, Lv3 signature outfits.
 - **Verified** in the web preview and the iPhone 18 Pro simulator. Checks pass: `tsc`, `expo lint`, `jest` (13 tests: money math, schedule dates, pup shuffle). `expo-doctor` 21/21 after the 2026-09-29 Expo patch updates.
 
 ### In progress
@@ -129,6 +140,7 @@ Build **Pawket**, an English personal-budgeting app for **iPhone and Android**, 
   - `20260929120000_yard.sql`
   - `20260929180000_paw_streak.sql`
   - `20260929200000_friendship.sql`
+  - `20260929220000_unlocks.sql`
 - Higgsfield: about 28 credits left.
 
 **Key app files** (`app/src/`)

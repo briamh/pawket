@@ -100,14 +100,16 @@ def cut_out_sky(scene, tolerance=34):
     return out
 
 
-def cut_white(im, threshold=236):
-    """White background -> transparent. Only white connected to the border goes,
-    so white inside a drawing stays solid; edges fade over a few pixels."""
+def cut_background(im, tolerance=30):
+    """Flat background (the corner colour) -> transparent. Only background
+    connected to the border goes, so white fur inside a drawing stays solid;
+    edges fade over a few pixels."""
     rgb = im.convert("RGB")
-    light = rgb.convert("L").point(lambda v: 255 if v >= threshold else 0)
-    w, h = light.size
-    ImageDraw.floodfill(light, (0, 0), 128)  # mark the outside
-    outside = light.point(lambda v: 255 if v == 128 else 0)
+    bg = np.array(rgb.getpixel((2, 2)), dtype=np.int16)
+    near = (np.abs(np.asarray(rgb, dtype=np.int16) - bg).max(axis=2) < tolerance).astype(np.uint8) * 255
+    mask = Image.fromarray(near, "L").copy()  # fromarray is read-only; floodfill needs to write
+    ImageDraw.floodfill(mask, (0, 0), 128)  # mark the outside
+    outside = mask.point(lambda v: 255 if v == 128 else 0)
     alpha = ImageChops.invert(outside).filter(ImageFilter.GaussianBlur(1.2))
     out = rgb.convert("RGBA")
     out.putalpha(alpha)
@@ -129,6 +131,13 @@ def save(im, path, max_size=None, quality=88):
 def main():
     # Animated pups come from their sprite sheets: see scripts/process_sheets.py.
     # Sticker pups are the single static drawings in art/dogs.
+    # New pups are generated on a flat background (art/dogs/raw); cut them out once.
+    for src in sorted((ART / "dogs" / "raw").glob("*.png")):
+        dest = ART / "dogs" / src.name
+        if not dest.exists():
+            cut_background(Image.open(src)).save(dest)
+            print(f"  cut out {dest.relative_to(ROOT)}")
+
     print("stickers")
     for src in sorted((ART / "dogs").glob("*.png")):
         dog = trim(punch(Image.open(src).convert("RGBA"), STICKER_SATURATION, STICKER_CONTRAST))
@@ -140,7 +149,7 @@ def main():
         half = im.width // 2
         for (col, row), name in picks:
             quad = im.crop((col * half, row * half, (col + 1) * half, (row + 1) * half))
-            save(cut_white(quad), OUT / "icons" / f"{name}.webp", (256, 256))
+            save(cut_background(quad), OUT / "icons" / f"{name}.webp", (256, 256))
 
     print("backdrops")
     for src in sorted((ART / "backdrops").glob("*.png")):

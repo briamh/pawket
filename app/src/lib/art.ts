@@ -45,10 +45,15 @@ export type IconName = keyof typeof icons
 
 // Sticker pups (the default pup style).
 export const stickers = {
+  beagle: require('@/assets/art/stickers/beagle.webp'),
+  bernese: require('@/assets/art/stickers/bernese.webp'),
   corgi: require('@/assets/art/stickers/corgi.webp'),
   dachshund: require('@/assets/art/stickers/dachshund.webp'),
+  frenchie: require('@/assets/art/stickers/frenchie.webp'),
+  golden: require('@/assets/art/stickers/golden.webp'),
   husky: require('@/assets/art/stickers/husky.webp'),
   pomeranian: require('@/assets/art/stickers/pomeranian.webp'),
+  poodle: require('@/assets/art/stickers/poodle.webp'),
   pug: require('@/assets/art/stickers/pug.webp'),
   samoyed: require('@/assets/art/stickers/samoyed.webp'),
   shiba: require('@/assets/art/stickers/shiba.webp'),
@@ -160,10 +165,15 @@ export const pups = {
 
 // Pixel size [w, h] of each sticker, animated pup frame and outfit item.
 export const artSize: Record<string, [number, number]> = {
+  'stickers/beagle': [505, 560],
+  'stickers/bernese': [479, 560],
   'stickers/corgi': [507, 560],
   'stickers/dachshund': [560, 390],
+  'stickers/frenchie': [328, 560],
+  'stickers/golden': [461, 560],
   'stickers/husky': [402, 522],
   'stickers/pomeranian': [522, 560],
+  'stickers/poodle': [422, 560],
   'stickers/pug': [497, 560],
   'stickers/samoyed': [439, 560],
   'stickers/shiba': [476, 560],

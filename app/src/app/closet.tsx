@@ -10,7 +10,7 @@ import { SheetHeader } from '@/components/sheet-header'
 import { BiscuitPill, T } from '@/components/ui'
 import { icons, items as itemArt } from '@/lib/art'
 import { confirm } from '@/lib/confirm'
-import { dogById, DOGS, ITEMS, type Outfit, type Slot } from '@/lib/pups'
+import { ALL_DOGS, dogById, DOGS, ITEMS, type Outfit, type Slot } from '@/lib/pups'
 import { useYard } from '@/lib/yard'
 import { border, colors, fonts, radius, shadow } from '@/theme'
 
@@ -79,7 +79,7 @@ export default function Closet() {
       </View>
 
       <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.dogRow} contentContainerStyle={styles.dogs}>
-        {DOGS.map((d) => (
+        {ALL_DOGS.filter((d) => !d.unlock || yard.unlocked.includes(d.id)).map((d) => (
           <Pressable
             key={d.id}
             onPress={() => setDogId(d.id)}
