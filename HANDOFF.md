@@ -76,7 +76,7 @@ Build **Pawket**, an English personal-budgeting app for **iPhone and Android**, 
   - Living pups: wander, look around, scratch, sit, nap (Zzz), tap for a trick + speech bubble, double-tap for the Closet, drag to move. Sticker (default) and Animated styles with a short loader when switching.
   - Pup Closet (outfits drawn from anchors), Yard Shop (4 backdrops, snow/petal weather), Dog-ex.
   - Server tables: `shop_items` (prices), `owned_items`, `pup_visits`; `profiles.backdrop`/`outfits`/`pup_style`. The app only draws items the user owns.
-- **Verified** in the web preview and the iPhone 18 Pro simulator. Checks pass: `tsc`, `expo lint`, `jest` (13 tests: money math, schedule dates, pup shuffle). `expo-doctor` is 20/21: four Expo patch updates came out on 2026-09-29 (`@expo/ui`, `expo`, `expo-constants`, `expo-router`); not yet applied.
+- **Verified** in the web preview and the iPhone 18 Pro simulator. Checks pass: `tsc`, `expo lint`, `jest` (13 tests: money math, schedule dates, pup shuffle). `expo-doctor` 21/21 after the 2026-09-29 Expo patch updates.
 
 ### In progress
 
