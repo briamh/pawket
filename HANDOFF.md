@@ -83,7 +83,14 @@ Build **Pawket**, an English personal-budgeting app for **iPhone and Android**, 
   - Dog sitters (max 2; earned, or 60 Biscuits) cover missed days automatically.
   - Server: `day_marks` table, `claim_day(tz)` (called after every sync, after `claim_visits`), `mark_no_spend(tz)`, and `buy_item('sitter')`.
   - App: treats pill and Streak button on the yard HUD, `app/checkin.tsx` (Paw Streak screen), "Day N check-in" celebration, `components/streak-week.tsx` (week grid; rewards must match `_count_day`).
-  - Next habit-loop steps: 2 feeding + friendship + real Dog-ex, 3 unlocks + 5 breeds, 4 budget-mood pups, 5 notifications + receipts (one rebuild), 6 sign-in.
+- **Habit loop step 2: Friendship** (2026-09-29).
+  - Tap a pup → a card with its friendship level, hearts and "Give a treat" (it offers to buy one for 15 Biscuits when out).
+  - Feeding: +1 heart, +2 Biscuits, once per pup per day. Levels at 3/8/15/25/40 hearts; a level-up pays level × 25 Biscuits + 1 treat.
+  - Hearts fade 1 per 3 days away (applied on return, in `_count_day`), never below the current level.
+  - The Dog-ex shows met pups (from `pup_visits.dog`) with level and hearts, and the rest as silhouettes.
+  - Server: `friendships` table, `feed_pup(dog, tz)`, `claim_visits(tz, dogs)` (records which pup came; the app passes `dogsForDay`), `buy_item('treat')`. `FRIEND_LEVELS` in `pups.ts` must match `_level`.
+  - Not built yet from the design: Lv1 lines, Lv3 signature outfits (need art), Lv4 resident pups, Lv5 gold frame.
+  - Next habit-loop steps: 3 unlocks + 5 breeds, 4 budget-mood pups, 5 notifications + receipts (one rebuild), 6 sign-in.
 - **Verified** in the web preview and the iPhone 18 Pro simulator. Checks pass: `tsc`, `expo lint`, `jest` (13 tests: money math, schedule dates, pup shuffle). `expo-doctor` 21/21 after the 2026-09-29 Expo patch updates.
 
 ### In progress
@@ -121,6 +128,7 @@ Build **Pawket**, an English personal-budgeting app for **iPhone and Android**, 
   - `20260928160000_money_features.sql`
   - `20260929120000_yard.sql`
   - `20260929180000_paw_streak.sql`
+  - `20260929200000_friendship.sql`
 - Higgsfield: about 28 credits left.
 
 **Key app files** (`app/src/`)

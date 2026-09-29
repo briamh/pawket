@@ -62,13 +62,16 @@ type Props = {
   viewW: number
   isNew: boolean
   onOpenCloset: (dogId: string) => void
+  onTap: (dogId: string) => void
+  /** changes each time the pup is fed, to play the happy reaction */
+  fedAt?: number
 }
 
 // Gesture-handler v2 builds gestures during render, so the React Compiler
 // can't tell these callbacks only run on touches. This component opts out of
 // the compiler and its render-purity lint rules.
-/* eslint-disable react-hooks/purity, react-hooks/refs, react-hooks/immutability */
-export function YardPup({ dog, style, outfit, slot, worldW, yMin, yMax, scrollX, viewW, isNew, onOpenCloset }: Props) {
+/* eslint-disable react-hooks/purity, react-hooks/refs, react-hooks/immutability, react-hooks/set-state-in-effect */
+export function YardPup({ dog, style, outfit, slot, worldW, yMin, yMax, scrollX, viewW, isNew, onOpenCloset, onTap, fedAt }: Props) {
   'use no memo'
   const width = pupWidth(dog, style)
   const height = pupHeight(dog.id, style, width)
@@ -208,7 +211,17 @@ export function YardPup({ dog, style, outfit, slot, worldW, yMin, yMax, scrollX,
   }, [act, lifted, style]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // ---- gestures ------------------------------------------------------------
+  // Fed a treat: hop for joy in a shower of hearts.
+  useEffect(() => {
+    if (!fedAt) return
+    stopAct()
+    rest(6000)
+    react('hop')
+    burst('heart', 5)
+  }, [fedAt]) // eslint-disable-line react-hooks/exhaustive-deps
+
   const tap = () => {
+    onTap(dog.id)
     rest(6000)
     setBubble(null)
     if (act?.name === 'sleep') {
@@ -296,7 +309,7 @@ export function YardPup({ dog, style, outfit, slot, worldW, yMin, yMax, scrollX,
   )
 }
 
-/* eslint-enable react-hooks/purity, react-hooks/refs, react-hooks/immutability */
+/* eslint-enable react-hooks/purity, react-hooks/refs, react-hooks/immutability, react-hooks/set-state-in-effect */
 
 /** Which drawing an animated pup shows right now. */
 function poseFor(act: Act | null, reaction: { name: Reaction; at: number } | null, lifted: boolean, tick: number): Pose {

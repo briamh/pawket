@@ -1,6 +1,6 @@
 import { describe, expect, it } from '@jest/globals'
 
-import { DOGS, dogsForDay } from '../pups'
+import { DOGS, dogsForDay, friendLevel } from '../pups'
 
 describe('dogsForDay', () => {
   it('is the same on every call, so every device agrees', () => {
@@ -14,5 +14,16 @@ describe('dogsForDay', () => {
   it('changes from day to day', () => {
     const week = ['23', '24', '25', '26', '27', '28', '29'].map((d) => dogsForDay('user-a', `2026-09-${d}`)[0].id)
     expect(new Set(week).size).toBeGreaterThan(1)
+  })
+})
+
+describe('friendLevel', () => {
+  it('counts levels at 3, 8, 15, 25 and 40 hearts', () => {
+    expect([0, 2, 3, 7, 8, 39, 40, 99].map((h) => friendLevel(h).level)).toEqual([0, 0, 1, 1, 2, 4, 5, 5])
+  })
+
+  it('reports progress within the level', () => {
+    expect(friendLevel(10)).toEqual({ level: 2, from: 8, to: 15, max: false })
+    expect(friendLevel(40)).toEqual({ level: 5, from: 40, to: 40, max: true })
   })
 })

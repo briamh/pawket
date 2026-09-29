@@ -175,6 +175,17 @@ export const backdropById = (id: string) => BACKDROPS.find((b) => b.id === id) ?
 
 export const MAX_DAILY_VISITS = 3
 
+// Hearts needed for friendship levels 1–5. Must match public._level on the server.
+export const FRIEND_LEVELS = [3, 8, 15, 25, 40]
+
+/** A pup's friendship level and progress towards the next one. */
+export function friendLevel(hearts: number) {
+  const level = FRIEND_LEVELS.filter((t) => hearts >= t).length
+  const from = level ? FRIEND_LEVELS[level - 1] : 0
+  const to = FRIEND_LEVELS[level] ?? from // max level: the bar stays full
+  return { level, from, to, max: level === FRIEND_LEVELS.length }
+}
+
 /**
  * Which pups visit on a given day, in arrival order. It's a shuffle seeded by
  * the user and the day, so every device shows the same pups without storing them.

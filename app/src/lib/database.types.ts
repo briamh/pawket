@@ -276,6 +276,27 @@ export type Database = {
           },
         ]
       }
+      friendships: {
+        Row: {
+          dog: string
+          hearts: number
+          last_fed: string | null
+          user_id: string
+        }
+        Insert: {
+          dog: string
+          hearts?: number
+          last_fed?: string | null
+          user_id: string
+        }
+        Update: {
+          dog?: string
+          hearts?: number
+          last_fed?: string | null
+          user_id?: string
+        }
+        Relationships: []
+      }
       owned_items: {
         Row: {
           created_at: string
@@ -340,18 +361,21 @@ export type Database = {
           category_id: string
           created_at: string
           day: string
+          dog: string | null
           user_id: string
         }
         Insert: {
           category_id: string
           created_at?: string
           day: string
+          dog?: string | null
           user_id: string
         }
         Update: {
           category_id?: string
           created_at?: string
           day?: string
+          dog?: string | null
           user_id?: string
         }
         Relationships: []
@@ -630,7 +654,8 @@ export type Database = {
     Functions: {
       buy_item: { Args: { p_item: string }; Returns: number }
       claim_day: { Args: { p_tz: string }; Returns: Json }
-      claim_visits: { Args: { p_tz: string }; Returns: number }
+      claim_visits: { Args: { p_dogs?: string[]; p_tz: string }; Returns: number }
+      feed_pup: { Args: { p_dog: string; p_tz: string }; Returns: Json }
       mark_no_spend: { Args: { p_tz: string }; Returns: Json }
     }
     Enums: {

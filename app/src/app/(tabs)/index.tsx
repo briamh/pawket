@@ -10,14 +10,14 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { Pup } from '@/components/pup'
 import { Sky, sunBox, useParallax } from '@/components/sky'
 import { StreakWeek } from '@/components/streak-week'
-import { BiscuitPill, T } from '@/components/ui'
+import { Bar, BiscuitPill, T } from '@/components/ui'
 import { Weather } from '@/components/weather'
 import { YardPup } from '@/components/yard-pup'
 import { useLiveQuery } from '@/db/use-live-query'
 import { getWelcomed, markWelcomed, todaysVisits } from '@/db/visits'
 import { backdrops, icons, pups, stickers, type IconName } from '@/lib/art'
 import { toDay } from '@/lib/dates'
-import { backdropById, dogsForDay, DOGS, MAX_DAILY_VISITS, type Dog } from '@/lib/pups'
+import { backdropById, dogsForDay, DOGS, friendLevel, MAX_DAILY_VISITS, type Dog } from '@/lib/pups'
 import { useSession } from '@/lib/session'
 import { useYard, type DayReward, type PupStyle } from '@/lib/yard'
 import { border, colors, fonts, radius, shadow } from '@/theme'
@@ -72,6 +72,9 @@ export default function Home() {
   const arriving = welcomed && visitors.find((v) => !welcomed.includes(v.category_id))
   const inYard = visitors.filter((v) => welcomed?.includes(v.category_id))
 
+  const [selected, setSelected] = useState<string | null>(null) // the pup whose card is open
+  const [fedAt, setFedAt] = useState<Partial<Record<string, number>>>({})
+  const selectedPup = inYard.find((v) => v.dog.id === selected)?.dog
   const [toast, setToast] = useState<string | null>(null)
   const flash = useCallback((msg: string) => setToast(msg), [])
   useEffect(() => {
@@ -98,6 +101,21 @@ export default function Home() {
       yard.setStyle(to).catch((e: Error) => flash(e.message))
       setTimeout(() => setSwitching(null), 350)
     }, 700)
+  }
+
+  const feed = async (dog: Dog) => {
+    try {
+      if (!yard.treats) await yard.buy('treat')
+      const r = await yard.feed(dog.id)
+      setFedAt((f) => ({ ...f, [dog.id]: Date.now() }))
+      flash(
+        r.level_up
+          ? `${dog.name} is now friendship Lv ${r.level}! 🦴 +${r.level * 25} and a treat`
+          : `${dog.name} loved it! ♥ +1 · 🦴 +2`,
+      )
+    } catch (e) {
+      flash((e as Error).message)
+    }
   }
 
   const openCloset = useCallback((dogId: string) => router.push({ pathname: '/closet', params: { dog: dogId } }), [])
@@ -137,6 +155,8 @@ export default function Home() {
               viewW={width}
               isNew={justWelcomed.includes(v.category_id)}
               onOpenCloset={openCloset}
+              onTap={setSelected}
+              fedAt={fedAt[v.dog.id]}
             />
           ))}
         </View>
@@ -191,8 +211,26 @@ export default function Home() {
         </View>
       )}
 
+      {selectedPup && (
+        <PupCard
+          dog={selectedPup}
+          style={yard.style}
+          hearts={yard.friends[selectedPup.id]?.hearts ?? 0}
+          fedToday={yard.friends[selectedPup.id]?.last_fed === day}
+          treats={yard.treats}
+          bottom={insets.bottom + 128}
+          onFeed={() => feed(selectedPup)}
+          onClose={() => setSelected(null)}
+        />
+      )}
+
       {toast && (
-        <Animated.View entering={FadeIn} exiting={FadeOut} style={[styles.toast, { bottom: insets.bottom + 132 }]} pointerEvents="none">
+        <Animated.View
+          entering={FadeIn}
+          exiting={FadeOut}
+          style={[styles.toast, { bottom: insets.bottom + (selectedPup ? 272 : 132) }]}
+          pointerEvents="none"
+        >
           <T variant="bodyBold">{toast}</T>
         </Animated.View>
       )}
@@ -201,6 +239,61 @@ export default function Home() {
       {!arriving && yard.reward && <RewardModal reward={yard.reward} onClose={yard.dismissReward} />}
       {switching && <SwitchLoader to={switching} />}
     </View>
+  )
+}
+
+/** The tapped pup: friendship hearts and a treat to give. */
+function PupCard({
+  dog,
+  style,
+  hearts,
+  fedToday,
+  treats,
+  bottom,
+  onFeed,
+  onClose,
+}: {
+  dog: Dog
+  style: PupStyle
+  hearts: number
+  fedToday: boolean
+  treats: number
+  bottom: number
+  onFeed: () => void
+  onClose: () => void
+}) {
+  const { level, from, to, max } = friendLevel(hearts)
+  return (
+    <Animated.View entering={FadeIn.duration(150)} exiting={FadeOut.duration(150)} style={[styles.pupCard, shadow, { bottom }]}>
+      <View style={styles.pupCardTop}>
+        <View style={styles.pupCardFace}>
+          <Pup dog={dog} pose="sit" width={52} style={style} />
+        </View>
+        <View style={{ flex: 1, gap: 3 }}>
+          <T variant="title">
+            {dog.name} <T variant="small">· Friendship Lv {level}</T>
+          </T>
+          <View style={styles.heartRow}>
+            <Bar value={max ? 1 : hearts - from} max={max ? 1 : to - from} color={colors.pinkDeep} />
+            <T variant="small">{max ? `♥ ${hearts}` : `♥ ${hearts}/${to}`}</T>
+          </View>
+        </View>
+        <Pressable onPress={onClose} hitSlop={10} accessibilityRole="button" accessibilityLabel="Close">
+          <T style={styles.close}>×</T>
+        </Pressable>
+      </View>
+      <Pressable
+        disabled={fedToday}
+        onPress={onFeed}
+        accessibilityRole="button"
+        style={({ pressed }) => [styles.feedBtn, fedToday && styles.feedBtnOff, pressed && { transform: [{ scale: 0.97 }] }]}
+      >
+        <Image source={icons.treat} style={{ width: 26, height: 26 }} contentFit="contain" />
+        <T variant="bodyBold">
+          {fedToday ? 'Fed today — back tomorrow for another ♥' : treats ? `Give a treat (${treats} left)` : 'Buy a treat for 🦴 15 and give it'}
+        </T>
+      </Pressable>
+    </Animated.View>
   )
 }
 
@@ -376,6 +469,41 @@ const styles = StyleSheet.create({
     borderRadius: radius.pill,
     ...shadow,
   },
+  pupCard: {
+    position: 'absolute',
+    left: 14,
+    right: 14,
+    gap: 10,
+    padding: 12,
+    backgroundColor: colors.paper,
+    borderWidth: border.thin,
+    borderColor: colors.ink,
+    borderRadius: radius.lg,
+  },
+  pupCardTop: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  pupCardFace: {
+    width: 60,
+    height: 60,
+    alignItems: 'center',
+    justifyContent: 'flex-end',
+    borderRadius: 30,
+    backgroundColor: colors.cream,
+    overflow: 'hidden',
+  },
+  heartRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  close: { fontSize: 26, lineHeight: 28, color: colors.inkSoft },
+  feedBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingVertical: 10,
+    backgroundColor: colors.butter,
+    borderWidth: border.thin,
+    borderColor: colors.ink,
+    borderRadius: radius.md,
+  },
+  feedBtnOff: { backgroundColor: colors.mint, borderColor: colors.mintDeep },
   scrim: { flex: 1, backgroundColor: 'rgba(62, 74, 94, 0.45)', alignItems: 'center', justifyContent: 'center', padding: 24 },
   card: {
     width: '100%',
