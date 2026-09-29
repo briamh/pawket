@@ -4,17 +4,17 @@ import { useSQLiteContext } from 'expo-sqlite'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Modal, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native'
 import { ScrollView } from 'react-native-gesture-handler'
-import Animated, { FadeIn, FadeOut, ZoomIn } from 'react-native-reanimated'
+import Animated, { FadeIn, FadeOut, useAnimatedScrollHandler, useSharedValue, ZoomIn } from 'react-native-reanimated'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg'
 
 import { Pup } from '@/components/pup'
+import { Sky, sunBox, useParallax } from '@/components/sky'
 import { BiscuitPill, T } from '@/components/ui'
 import { Weather } from '@/components/weather'
-import { YardPup, type Viewport } from '@/components/yard-pup'
+import { YardPup } from '@/components/yard-pup'
 import { useLiveQuery } from '@/db/use-live-query'
 import { getWelcomed, markWelcomed, todaysVisits } from '@/db/visits'
-import { backdrops, icons, sky, stickers, type IconName } from '@/lib/art'
+import { backdrops, icons, stickers, type IconName } from '@/lib/art'
 import { toDay } from '@/lib/dates'
 import { backdropById, dogsForDay, DOGS, MAX_DAILY_VISITS, type Dog } from '@/lib/pups'
 import { useSession } from '@/lib/session'
@@ -25,6 +25,7 @@ import { border, colors, fonts, radius, shadow } from '@/theme'
 const ART_ASPECT = 2282 / 1704
 const Y_MIN = 0.62 // where pups' feet can be, as fractions of the screen height
 const Y_MAX = 0.8
+const YardScroll = Animated.createAnimatedComponent(ScrollView)
 
 const SIDE_BUTTONS: { id: 'dogex' | 'shop' | 'closet'; icon: IconName; label: string }[] = [
   { id: 'dogex', icon: 'dogex', label: 'Dog-ex' },
@@ -45,10 +46,13 @@ export default function Home() {
   const startX = Math.max(0, worldW * 0.395 - width / 2) // opens centred on the dog house
   const scroll = useRef<ScrollView>(null)
   const placed = useRef(false)
-  const view = useRef<Viewport>({ x: startX, w: width })
-  useEffect(() => {
-    view.current.w = width
-  }, [width])
+  // Scroll position on the UI thread: drives the sky parallax and keeps pups on screen.
+  const scrollX = useSharedValue(startX)
+  const onScroll = useAnimatedScrollHandler((e) => {
+    scrollX.value = e.contentOffset.x
+  })
+  const parallax = useParallax(scrollX)
+  const [sunSpins, setSunSpins] = useState(0)
 
   // Today's visitors: the first three expense categories, each with its pup.
   const day = toDay(new Date())
@@ -95,33 +99,18 @@ export default function Home() {
   }
 
   const openCloset = useCallback((dogId: string) => router.push({ pathname: '/closet', params: { dog: dogId } }), [])
-  const [s0, s1, s2, s3] = backdrop.sky
 
   return (
-    <View style={[styles.fill, { backgroundColor: s0 }]}>
-      {/* sky, sun and clouds stay put while the ground scrolls */}
-      <Svg style={StyleSheet.absoluteFill} width="100%" height="100%">
-        <Defs>
-          <LinearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
-            <Stop offset="0" stopColor={s0} />
-            <Stop offset="0.15" stopColor={s1} />
-            <Stop offset="0.28" stopColor={s2} />
-            <Stop offset="0.38" stopColor={s3} />
-          </LinearGradient>
-        </Defs>
-        <Rect width="100%" height="100%" fill="url(#sky)" />
-      </Svg>
-      <Image source={sky.soft2} style={[styles.cloud, { top: insets.top + 30, left: -30, width: 170, height: 76 }]} />
-      <Image source={sky.sun} style={[styles.sun, { top: insets.top + 36, left: width * 0.52 }]} contentFit="contain" />
-      <Image source={sky.cloud1} style={[styles.cloud, { top: insets.top + 70, left: width * 0.68, width: 150, height: 63 }]} />
+    <View style={[styles.fill, { backgroundColor: backdrop.sky[0] }]}>
+      <Sky colors={backdrop.sky} scrollX={scrollX} viewW={width} worldW={worldW} spins={sunSpins} />
 
-      <ScrollView
+      <YardScroll
         ref={scroll}
         horizontal
         showsHorizontalScrollIndicator={false}
         contentOffset={{ x: startX, y: 0 }}
-        scrollEventThrottle={100}
-        onScroll={(e) => (view.current.x = e.nativeEvent.contentOffset.x)}
+        scrollEventThrottle={16}
+        onScroll={onScroll}
         onContentSizeChange={() => {
           // web ignores contentOffset, so scroll to the start once laid out
           if (placed.current) return
@@ -142,13 +131,24 @@ export default function Home() {
               worldW={worldW}
               yMin={height * Y_MIN}
               yMax={height * Y_MAX}
-              view={view}
+              scrollX={scrollX}
+              viewW={width}
               isNew={justWelcomed.includes(v.category_id)}
               onOpenCloset={openCloset}
             />
           ))}
         </View>
-      </ScrollView>
+      </YardScroll>
+
+      {/* the sun sits behind the scenery, so its tap target rides on top */}
+      <Animated.View style={[styles.skyTaps, parallax]} pointerEvents="box-none">
+        <Pressable
+          style={sunBox(width, worldW, insets.top)}
+          onPress={() => setSunSpins((n) => n + 1)}
+          accessibilityRole="button"
+          accessibilityLabel="Sun"
+        />
+      </Animated.View>
 
       {backdrop.weather && <Weather kind={backdrop.weather} />}
 
@@ -269,8 +269,7 @@ function SwitchLoader({ to }: { to: PupStyle }) {
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  sun: { position: 'absolute', width: 96, height: 90 },
-  cloud: { position: 'absolute', opacity: 0.95 },
+  skyTaps: { position: 'absolute', top: 0, left: 0 },
   hudLeft: { position: 'absolute', left: 14, gap: 8, alignItems: 'flex-start' },
   hudRight: { position: 'absolute', right: 12, gap: 10 },
   sideBtn: {

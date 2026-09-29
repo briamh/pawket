@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { StyleSheet, Text, View } from 'react-native'
 import { Gesture, GestureDetector } from 'react-native-gesture-handler'
 import Animated, {
@@ -24,7 +24,6 @@ import { colors, fonts } from '@/theme'
 // its own; tap it for a trick, double-tap for its closet, drag it around.
 // Ported from the mockup's Yard.jsx.
 
-export type Viewport = { x: number; w: number }
 type Act = { name: 'walk' | 'look' | 'scratch' | 'sit' | 'sleep'; t0: number; ms: number }
 type Reaction = 'hop' | 'spin' | 'wag' | 'flip' | 'bark' | 'perk' | 'plop'
 type ParticleKind = 'heart' | 'sparkle' | 'note' | 'question' | 'woof' | 'bang' | 'zzz'
@@ -58,7 +57,9 @@ type Props = {
   worldW: number
   yMin: number
   yMax: number
-  view: RefObject<Viewport>
+  /** the yard's scroll position and the screen width, to keep wandering pups on screen */
+  scrollX: SharedValue<number>
+  viewW: number
   isNew: boolean
   onOpenCloset: (dogId: string) => void
 }
@@ -67,7 +68,7 @@ type Props = {
 // can't tell these callbacks only run on touches. This component opts out of
 // the compiler and its render-purity lint rules.
 /* eslint-disable react-hooks/purity, react-hooks/refs, react-hooks/immutability */
-export function YardPup({ dog, style, outfit, slot, worldW, yMin, yMax, view, isNew, onOpenCloset }: Props) {
+export function YardPup({ dog, style, outfit, slot, worldW, yMin, yMax, scrollX, viewW, isNew, onOpenCloset }: Props) {
   'use no memo'
   const width = pupWidth(dog, style)
   const height = pupHeight(dog.id, style, width)
@@ -118,8 +119,7 @@ export function YardPup({ dog, style, outfit, slot, worldW, yMin, yMax, view, is
 
   // Appear in the part of the yard on screen, spread out by arrival order.
   useLayoutEffect(() => {
-    const v = view.current
-    x.value = v.x + v.w * [0.3, 0.62, 0.46][slot % 3]
+    x.value = scrollX.value + viewW * [0.3, 0.62, 0.46][slot % 3]
     y.value = yMin + (yMax - yMin) * [0.55, 0.8, 0.3][slot % 3]
     restUntil.current = Date.now() + 1500 + Math.random() * 2000
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
@@ -136,10 +136,10 @@ export function YardPup({ dog, style, outfit, slot, worldW, yMin, yMax, view, is
 
   const walk = () => {
     // Stay inside the part of the yard on screen, so pups don't wander off.
-    const v = view.current
-    const inView = x.value > v.x && x.value < v.x + v.w
-    const lo = inView ? v.x + 60 : EDGE
-    const hi = inView ? v.x + v.w - 60 : worldW - EDGE
+    const left = scrollX.value
+    const inView = x.value > left && x.value < left + viewW
+    const lo = inView ? left + 60 : EDGE
+    const hi = inView ? left + viewW - 60 : worldW - EDGE
     const nx = clamp(x.value + (Math.random() * 160 - 80), lo, hi)
     const ny = clamp(y.value + (Math.random() * 0.06 - 0.03) * (yMax - yMin) * 5, yMin, yMax)
     const ms = Math.max(900, Math.hypot(nx - x.value, ny - y.value) * 24)
@@ -273,13 +273,18 @@ export function YardPup({ dog, style, outfit, slot, worldW, yMin, yMax, view, is
 
   return (
     <Animated.View style={[styles.pup, { width, height }, place]}>
-      <View style={[styles.shadow, { width: width * 0.64, left: width * 0.18 }, lifted && styles.shadowLifted]} />
+      {/* animated frames leave a little space under the paws */}
+      <View
+        style={[styles.shadow, { width: width * 0.64, left: width * 0.18, bottom: style === 'animated' ? height * 0.06 : -4 }, lifted && styles.shadowLifted]}
+      />
       <GestureDetector gesture={gesture}>
-        <Animated.View entering={isNew ? ZoomIn.springify().damping(12) : undefined} style={[styles.origin, lift]}>
-          <Animated.View style={[styles.origin, moving]}>
-            <View style={{ transform: [{ scaleX: face }] }}>
-              <Pup dog={dog} pose={pose} outfit={outfit} width={width} style={style} />
-            </View>
+        <Animated.View entering={isNew ? ZoomIn.springify().damping(12) : undefined}>
+          <Animated.View style={[styles.origin, lift]}>
+            <Animated.View style={[styles.origin, moving]}>
+              <View style={{ transform: [{ scaleX: face }] }}>
+                <Pup dog={dog} pose={pose} outfit={outfit} width={width} style={style} />
+              </View>
+            </Animated.View>
           </Animated.View>
         </Animated.View>
       </GestureDetector>
