@@ -101,7 +101,14 @@ Build **Pawket**, an English personal-budgeting app for **iPhone and Android**, 
   - App: "New pup unlocked!" pop-up; the Dog-ex shows 🔒 goals.
   - A pup earned today joins the visit pool tomorrow (`unlockedBefore`), and comes first until met, so today's visitors never reshuffle.
   - The new breeds have no animated poses yet: `drawStyle()` in `components/pup.tsx` draws them as stickers in Animated mode.
-  - Next habit-loop steps: 4 budget-mood pups, 5 notifications + receipts (one rebuild), 6 sign-in. Also still open: animated sheets for the 5 new breeds, special treats that attract a breed, Lv3 signature outfits.
+- **Habit loop step 4: Budget mood** (2026-09-29).
+  - The yard reads this month's budgets (`listBudgetsForMonth`), and `lib/budget-talk.ts` sets the mood from the overall budget, or else the worst category:
+    - **happy** below 80%;
+    - **worried** from 80% (pups look around, "!");
+    - **glum** when over (pups sit and nap, "…", and only perk up when tapped).
+  - The visits chip shows "Budget N%" in the mood colour.
+  - Tapped pups talk about the real numbers ("Coffee budget: $12.00 left (30%)"): always when it's tight, otherwise half the time. With no budget set they suggest making one.
+  - Next habit-loop steps: 5 notifications + receipts (one rebuild), 6 sign-in. Still open from the design: month-end report card, savings-step cheer. Also still open: animated sheets for the 5 new breeds, special treats that attract a breed, Lv3 signature outfits.
 - **Verified** in the web preview and the iPhone 18 Pro simulator. Checks pass: `tsc`, `expo lint`, `jest` (13 tests: money math, schedule dates, pup shuffle). `expo-doctor` 21/21 after the 2026-09-29 Expo patch updates.
 
 ### In progress

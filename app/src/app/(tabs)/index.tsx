@@ -14,8 +14,10 @@ import { Bar, BiscuitPill, T } from '@/components/ui'
 import { Weather } from '@/components/weather'
 import { YardPup } from '@/components/yard-pup'
 import { useLiveQuery } from '@/db/use-live-query'
+import { listBudgetsForMonth } from '@/db/money'
 import { getWelcomed, markWelcomed, todaysVisits } from '@/db/visits'
 import { backdrops, icons, pups, stickers, type IconName } from '@/lib/art'
+import { budgetMood, moneyLines as talkAbout } from '@/lib/budget-talk'
 import { toDay } from '@/lib/dates'
 import { backdropById, dogById, DOGS, friendLevel, MAX_DAILY_VISITS, type Dog } from '@/lib/pups'
 import { useSession } from '@/lib/session'
@@ -27,6 +29,8 @@ const ART_ASPECT = 2282 / 1704
 const Y_MIN = 0.62 // where pups' feet can be, as fractions of the screen height
 const Y_MAX = 0.8
 const YardScroll = Animated.createAnimatedComponent(ScrollView)
+
+const MOOD_COLOR = { happy: colors.pos, worried: colors.butterDeep, glum: colors.neg }
 
 const SIDE_BUTTONS: { id: 'checkin' | 'dogex' | 'shop' | 'closet'; icon: IconName; label: string }[] = [
   { id: 'checkin', icon: 'streak', label: 'Streak' },
@@ -63,6 +67,14 @@ export default function Home() {
     () => (dogsToday.length ? (visits ?? []).map((v, i) => ({ ...v, dog: dogsToday[i] })) : []),
     [visits, dogsToday],
   )
+
+  // This month's budgets set the pups' mood and give them real numbers to talk about.
+  const now = new Date()
+  const budgets = useLiveQuery(`budgets:${now.getFullYear()}-${now.getMonth()}`, ['budgets', 'entries', 'categories'], (d) =>
+    listBudgetsForMonth(d, now.getFullYear(), now.getMonth()),
+  ).data
+  const { mood, used } = useMemo(() => budgetMood(budgets ?? []), [budgets])
+  const moneyLines = useMemo(() => talkAbout(budgets ?? []), [budgets])
 
   const [welcomed, setWelcomed] = useState<string[] | null>(null)
   useEffect(() => {
@@ -156,6 +168,8 @@ export default function Home() {
               isNew={justWelcomed.includes(v.category_id)}
               onOpenCloset={openCloset}
               onTap={setSelected}
+              mood={mood}
+              moneyLines={moneyLines}
               fedAt={fedAt[v.dog.id]}
             />
           ))}
@@ -202,6 +216,11 @@ export default function Home() {
             ? `${inYard.length}/${MAX_DAILY_VISITS} pups visited today`
             : 'Log an expense to invite a pup'}
         </T>
+        {used !== null && (
+          <T variant="small" style={{ color: MOOD_COLOR[mood] }}>
+            · Budget {Math.round(used * 100)}%
+          </T>
+        )}
       </View>
       {session.status === 'error' && (
         <View style={[styles.offline, { top: insets.top + 56 }]}>

@@ -16,6 +16,7 @@ import Animated, {
 import Svg, { Path } from 'react-native-svg'
 
 import { baseFacing, Pup, pupHeight, pupWidth, type Pose } from '@/components/pup'
+import type { Mood } from '@/lib/budget-talk'
 import type { Dog, Outfit } from '@/lib/pups'
 import type { PupStyle } from '@/lib/yard'
 import { colors, fonts } from '@/theme'
@@ -26,18 +27,34 @@ import { colors, fonts } from '@/theme'
 
 type Act = { name: 'walk' | 'look' | 'scratch' | 'sit' | 'sleep'; t0: number; ms: number }
 type Reaction = 'hop' | 'spin' | 'wag' | 'flip' | 'bark' | 'perk' | 'plop'
-type ParticleKind = 'heart' | 'sparkle' | 'note' | 'question' | 'woof' | 'bang' | 'zzz'
+type ParticleKind = 'heart' | 'sparkle' | 'note' | 'question' | 'woof' | 'bang' | 'zzz' | 'sigh'
 type Particle = { id: string; kind: ParticleKind; dx: number; delay: number }
 
 const TRICKS: Reaction[] = ['hop', 'spin', 'wag', 'flip', 'bark']
 const PARTICLE: Partial<Record<Reaction, ParticleKind>> = { hop: 'heart', spin: 'sparkle', wag: 'note', flip: 'question', bark: 'woof', perk: 'bang' }
-const BEHAVIOURS: { name: Act['name']; weight: number; ms: number }[] = [
-  { name: 'walk', weight: 0.44, ms: 0 },
-  { name: 'look', weight: 0.2, ms: 2600 },
-  { name: 'scratch', weight: 0.14, ms: 1900 },
-  { name: 'sit', weight: 0.12, ms: 4500 },
-  { name: 'sleep', weight: 0.1, ms: 7000 },
-]
+// Idle behaviours, weighted by the budget mood: happy pups wander, worried
+// ones look around, glum ones mostly sit and mope.
+const BEHAVIOURS: Record<Mood, { name: Act['name']; weight: number; ms: number }[]> = {
+  happy: [
+    { name: 'walk', weight: 0.44, ms: 0 },
+    { name: 'look', weight: 0.2, ms: 2600 },
+    { name: 'scratch', weight: 0.14, ms: 1900 },
+    { name: 'sit', weight: 0.12, ms: 4500 },
+    { name: 'sleep', weight: 0.1, ms: 7000 },
+  ],
+  worried: [
+    { name: 'walk', weight: 0.25, ms: 0 },
+    { name: 'look', weight: 0.4, ms: 2600 },
+    { name: 'sit', weight: 0.25, ms: 4500 },
+    { name: 'scratch', weight: 0.1, ms: 1900 },
+  ],
+  glum: [
+    { name: 'sit', weight: 0.45, ms: 6000 },
+    { name: 'sleep', weight: 0.25, ms: 7000 },
+    { name: 'look', weight: 0.15, ms: 2600 },
+    { name: 'walk', weight: 0.15, ms: 0 },
+  ],
+}
 const FRAME_MS = 125 // animated walk cycle: 4 frames ≈ 2 steps a second
 const EDGE = 40
 
@@ -63,6 +80,9 @@ type Props = {
   isNew: boolean
   onOpenCloset: (dogId: string) => void
   onTap: (dogId: string) => void
+  /** this month's budget mood, and what the pup can say about the money */
+  mood: Mood
+  moneyLines: string[]
   /** changes each time the pup is fed, to play the happy reaction */
   fedAt?: number
 }
@@ -71,7 +91,7 @@ type Props = {
 // can't tell these callbacks only run on touches. This component opts out of
 // the compiler and its render-purity lint rules.
 /* eslint-disable react-hooks/purity, react-hooks/refs, react-hooks/immutability, react-hooks/set-state-in-effect */
-export function YardPup({ dog, style, outfit, slot, worldW, yMin, yMax, scrollX, viewW, isNew, onOpenCloset, onTap, fedAt }: Props) {
+export function YardPup({ dog, style, outfit, slot, worldW, yMin, yMax, scrollX, viewW, isNew, onOpenCloset, onTap, fedAt, mood, moneyLines }: Props) {
   'use no memo'
   const width = pupWidth(dog, style)
   const height = pupHeight(dog.id, style, width)
@@ -155,7 +175,8 @@ export function YardPup({ dog, style, outfit, slot, worldW, yMin, yMax, scrollX,
   const live = useRef(() => {})
   live.current = () => {
     if (act || lifted || Date.now() < restUntil.current || Math.random() < 0.35) return
-    const b = pick(BEHAVIOURS)
+    const b = pick(BEHAVIOURS[mood])
+    if (mood !== 'happy' && Math.random() < 0.3) burst(mood === 'glum' ? 'sigh' : 'bang', 1)
     if (b.name === 'walk') walk()
     else begin(b.name, b.ms)
   }
@@ -229,8 +250,10 @@ export function YardPup({ dog, style, outfit, slot, worldW, yMin, yMax, scrollX,
       return react('perk') // a sleepy pup just wakes up
     }
     stopAct()
-    react(TRICKS[Math.floor(Math.random() * TRICKS.length)])
-    setBubble(dog.lines[Math.floor(Math.random() * dog.lines.length)])
+    react(mood === 'glum' ? 'perk' : TRICKS[Math.floor(Math.random() * TRICKS.length)])
+    // Half the time (always when things are tight) talk about the real numbers.
+    const money = moneyLines[0] && (mood !== 'happy' || Math.random() < 0.5)
+    setBubble(money ? moneyLines[0] : dog.lines[Math.floor(Math.random() * dog.lines.length)])
   }
 
   const single = Gesture.Tap().runOnJS(true).onEnd((_e, ok) => ok && tap())
@@ -392,7 +415,7 @@ function FloatingParticle({ kind, dx, delay }: Particle) {
       { scale: 0.6 + p.value * 0.6 },
     ],
   }))
-  const text = { woof: 'Woof!', question: '?!', bang: '!', zzz: 'z', note: '♪' }[kind as string]
+  const text = { woof: 'Woof!', question: '?!', bang: '!', zzz: 'z', note: '♪', sigh: '…' }[kind as string]
   return (
     <Animated.View pointerEvents="none" style={[styles.particle, kind === 'zzz' && styles.zzzSpot, style]}>
       {text ? (
