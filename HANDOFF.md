@@ -1,4 +1,4 @@
-# Pawket — context handoff (as of 2026-09-29, after habit-loop step 5)
+# Pawket — context handoff (as of 2026-09-30, after habit-loop step 6)
 
 Paste this into a new chat to continue. The project lives at `/Users/brianhuang/VibeCode-App-1` (a git repo).
 
@@ -120,7 +120,7 @@ Build **Pawket**, an English personal-budgeting app for **iPhone and Android**, 
     - **glum** when over (pups sit and nap, "…", and only perk up when tapped).
   - The visits chip shows what's left of the overall budget ("$15.82 left", or "$X over budget"), the same figure as the Ledger, in the mood colour.
   - Tapped pups talk about the real numbers ("Coffee budget: $12.00 left (30%)"): always when it's tight, otherwise half the time. With no budget set they suggest making one.
-  - Next habit-loop step: 6 sign-in. Still open from the design: month-end report card, savings-step cheer. Also still open: animated sheets for the 5 new breeds, special treats that attract a breed, Lv3 signature outfits.
+  - The habit-loop plan is done (steps 1–6). Still open from the design: month-end report card, savings-step cheer. Also still open: animated sheets for the 5 new breeds, special treats that attract a breed, Lv3 signature outfits.
 - **Habit loop step 5: Reminders + receipt photos** (2026-09-29). **Phones only**: the user said web doesn't need these, so both are hidden or skipped on web.
   - New native modules: `expo-notifications`, `expo-image-picker`, `expo-image-manipulator` (plugins and permission text in `app.json`).
   - Reminders (`lib/reminders.ts`, run by `useReminders()` in `_layout.tsx`): local notifications only. On open, on resume, when today counts, or when the setting changes, the app cancels everything and schedules the next 7 days at the chosen time (`reminderTimes` in `lib/dates.ts`, tested), skipping today once it counts. So they stop after 7 days without opening the app.
@@ -136,6 +136,14 @@ Build **Pawket**, an English personal-budgeting app for **iPhone and Android**, 
   - Tap the visits/budget chip above + to fade it into a small paw bubble at bottom-left (tinted when the budget is tight or over); tap the bubble to bring it back. Saved per device in `meta` (`yard:chip`).
   - Check-in celebration (`components/day-reward.tsx`, replaces the old `RewardModal`): flame pops and wiggles over turning doodle sun rays, treats/biscuits/paws burst out, the streak number ticks up, a paw stamp thumps onto today's box (`StreakWeek`'s `stamp` slot), reward pills pop in, and "Woof!" flies them up to the wallet pills. Skipped when the phone's Reduce Motion is on.
   - To preview it, temporarily render `<DayRewardModal reward={{ streak: 7, slot: 7, treats: 3, biscuits: 50, sitter: true }} … />` in the yard.
+- **Habit loop step 6: Sign-in** (2026-09-30), in the Me tab (`components/account-card.tsx`, `lib/auth.ts`).
+  - Guest card with two modes: **Save this guest** (links email or Google to the guest, so the user id and all data stay) and **I have an account** (switches this phone to an existing account after a "Switch to your account?" warning; the sync engine clears the guest's local copy and pulls the account's data).
+  - Email uses a 6-digit code: `updateUser({ email })` + `verifyOtp(type 'email_change')` to save; `signInWithOtp({ shouldCreateUser: false })` + `verifyOtp(type 'email')` to sign in.
+  - Google uses `linkIdentity` / `signInWithOAuth` in a secure browser (`openAuthSessionAsync`) returning to `pawket://auth-callback` (`app/auth-callback.tsx` redirects to Me). The Google button only shows once Google is switched on in Supabase (read from the public `/auth/v1/settings`).
+  - Signed in: shows the provider(s) + email and **Sign out** (blocked while changes are waiting to upload). Signing out starts a fresh guest on the phone.
+  - Supabase errors are translated to plain words (`friendly()` in `lib/auth.ts`).
+  - **Sign in with Apple is not built in**: its capability can't be built without a paid Apple Developer team ("No code signing certificates"). Add it back later with `npx expo install expo-apple-authentication`, `ios.usesAppleSignIn: true`, and `linkIdentity/signInWithIdToken({ provider: 'apple', token, nonce })` (Apple gets the SHA-256 of the nonce). Apple requires it on the App Store if Google sign-in is offered.
+  - **Waiting on dashboard settings** (the app works as soon as these are on; see "Supabase auth settings to switch on" below).
 - **Verified** in the iPhone 18 Pro simulator (step 5: permission prompt, 6 reminders at 8 PM rescheduled without duplicates, receipt upload / thumbnail / viewer / remove). Earlier steps also on web. Checks pass: `tsc`, `expo lint`, `jest` (24 tests: money math, schedule dates, reminder times, pup shuffle, budget talk). `expo-doctor` 21/21 after the 2026-09-29 Expo patch updates.
 
 ### In progress
@@ -230,11 +238,20 @@ Build **Pawket**, an English personal-budgeting app for **iPhone and Android**, 
 - The simulator guest (`6cc25b55…`) has a 7-day streak, Golden unlocked, and a $100 budget (pups "worried").
 - Commits end with `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`. Never commit secrets.
 
+### Supabase auth settings to switch on (the user does these in the dashboard)
+
+1. **Custom SMTP** (Authentication → Emails → SMTP), e.g. Resend's free plan. The built-in sender only emails the project team, 2 per hour.
+2. **Email templates** (Authentication → Emails → Templates): add `{{ .Token }}` to both *Magic link* and *Change email address*, e.g. `<p>Your Pawket code: <b>{{ .Token }}</b></p>`, so people get a 6-digit code.
+3. **Manual linking** (Authentication → Sign In / Providers → "Allow manual linking"): needed for "Save this guest" with Google.
+4. **Google** (Authentication → Sign In / Providers → Google): turn on with a Google Cloud OAuth client (Web application; redirect URI `https://zavrojhyxlqpttfppuiz.supabase.co/auth/v1/callback`).
+5. **Redirect URLs** (Authentication → URL Configuration): add `pawket://**` and `exp+pawket://**`.
+6. Leaked-password protection is not needed: Pawket has no passwords (codes and Google only). It also needs the Pro plan.
+
 ## 5. Exact next steps
 
 1. `cd /Users/brianhuang/VibeCode-App-1 && git status && git log --oneline -1`. Expect a clean tree on `phase-1-app-foundation`.
 2. Start the dev server (`preview_start {name: "pawket-app-web"}`) and reopen the simulator app with the URL above to confirm it loads.
-3. Offer **step 6: sign-in** (Apple / Google / email linked to the guest account, plus turning on leaked-password protection), or the open items above, and let the user pick.
+3. Once the user has switched on the Supabase settings above, test email save/sign-in and Google on the simulator. Then offer the open items above and let the user pick.
 4. After each step: run the checks, verify in the iOS simulator (the user focuses on mobile now; web just has to keep loading), commit, push, and update this file.
 
 Before using any Expo API, read `app/AGENTS.md` (it says to fetch the Expo v57 docs first).

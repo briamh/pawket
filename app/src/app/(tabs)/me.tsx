@@ -4,6 +4,7 @@ import { useSQLiteContext } from 'expo-sqlite'
 import { useEffect, useState } from 'react'
 import { Linking, Platform, Pressable, StyleSheet, Switch, View } from 'react-native'
 
+import { AccountCard } from '@/components/account-card'
 import { Page } from '@/components/page'
 import { Card, ScreenHeader, T } from '@/components/ui'
 import { useSync } from '@/db/sync'
@@ -43,8 +44,10 @@ export default function Me() {
         <T variant="title" style={{ fontSize: 20 }}>
           Pup Parent
         </T>
-        <T variant="small">{user?.is_anonymous ? 'Guest account' : (user?.email ?? '—')}</T>
+        <T variant="small">{user?.is_anonymous ? 'Guest account' : (user?.email ?? 'Signed in')}</T>
       </View>
+
+      <AccountCard />
 
       <Card style={styles.rows}>
         <Row icon="doghouse" label="Cloud backup">
@@ -76,7 +79,7 @@ export default function Me() {
       )}
       {user && (
         <T variant="small" style={styles.center}>
-          Account id {user.id.slice(0, 8)} · sign in with Apple, Google or email comes later
+          Account id {user.id.slice(0, 8)}
         </T>
       )}
     </Page>

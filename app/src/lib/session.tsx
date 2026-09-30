@@ -21,12 +21,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     let cancelled = false
 
-    const start = async () => {
-      const { data, error } = await supabase.auth.getSession()
-      if (cancelled) return
-      if (error) return setState({ status: 'error', message: error.message })
-      if (data.session) return setState({ status: 'ready', session: data.session })
-
+    const startGuest = async () => {
       const guest = await supabase.auth.signInAnonymously()
       if (cancelled) return
       if (guest.error || !guest.data.session) {
@@ -35,10 +30,23 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         setState({ status: 'ready', session: guest.data.session })
       }
     }
+
+    const start = async () => {
+      const { data, error } = await supabase.auth.getSession()
+      if (cancelled) return
+      if (error) return setState({ status: 'error', message: error.message })
+      if (data.session) return setState({ status: 'ready', session: data.session })
+      await startGuest()
+    }
     start()
 
-    const { data: sub } = supabase.auth.onAuthStateChange((_event, session) => {
+    const { data: sub } = supabase.auth.onAuthStateChange((event, session) => {
       if (session) setState({ status: 'ready', session })
+      // Signing out leaves this phone as a fresh guest.
+      else if (event === 'SIGNED_OUT') {
+        setState({ status: 'loading' })
+        setTimeout(startGuest, 0) // auth calls inside this callback can deadlock
+      }
     })
     return () => {
       cancelled = true
