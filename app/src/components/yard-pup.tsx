@@ -80,6 +80,8 @@ type Props = {
   isNew: boolean
   onOpenCloset: (dogId: string) => void
   onTap: (dogId: string) => void
+  /** false while another tab is open, so hidden pups don't catch its taps */
+  active: boolean
   /** this month's budget mood, and what the pup can say about the money */
   mood: Mood
   moneyLines: string[]
@@ -91,7 +93,7 @@ type Props = {
 // can't tell these callbacks only run on touches. This component opts out of
 // the compiler and its render-purity lint rules.
 /* eslint-disable react-hooks/purity, react-hooks/refs, react-hooks/immutability, react-hooks/set-state-in-effect */
-export function YardPup({ dog, style, outfit, slot, worldW, yMin, yMax, scrollX, viewW, isNew, onOpenCloset, onTap, fedAt, mood, moneyLines }: Props) {
+export function YardPup({ dog, style, outfit, slot, worldW, yMin, yMax, scrollX, viewW, isNew, onOpenCloset, onTap, active, fedAt, mood, moneyLines }: Props) {
   'use no memo'
   const width = pupWidth(dog, style)
   const height = pupHeight(dog.id, style, width)
@@ -256,8 +258,9 @@ export function YardPup({ dog, style, outfit, slot, worldW, yMin, yMax, scrollX,
     setBubble(money ? moneyLines[0] : dog.lines[Math.floor(Math.random() * dog.lines.length)])
   }
 
-  const single = Gesture.Tap().runOnJS(true).onEnd((_e, ok) => ok && tap())
+  const single = Gesture.Tap().enabled(active).runOnJS(true).onEnd((_e, ok) => ok && tap())
   const double = Gesture.Tap()
+    .enabled(active)
     .numberOfTaps(2)
     .runOnJS(true)
     .onEnd((_e, ok) => {
@@ -266,6 +269,7 @@ export function YardPup({ dog, style, outfit, slot, worldW, yMin, yMax, scrollX,
       onOpenCloset(dog.id)
     })
   const drag = Gesture.Pan()
+    .enabled(active)
     .minDistance(4)
     .runOnJS(true)
     .onStart(() => {

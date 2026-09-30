@@ -1,5 +1,5 @@
 import { Image } from 'expo-image'
-import { router } from 'expo-router'
+import { router, useFocusEffect } from 'expo-router'
 import { useSQLiteContext } from 'expo-sqlite'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Modal, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native'
@@ -145,8 +145,18 @@ export default function Home() {
 
   const openCloset = useCallback((dogId: string) => router.push({ pathname: '/closet', params: { dog: dogId } }), [])
 
+  // On iOS the yard stays mounted under the other tabs (see (tabs)/_layout), and its
+  // pup gestures would still catch taps there. Only take touches while it's the open tab.
+  const [focused, setFocused] = useState(true)
+  useFocusEffect(
+    useCallback(() => {
+      setFocused(true)
+      return () => setFocused(false)
+    }, []),
+  )
+
   return (
-    <View style={[styles.fill, { backgroundColor: backdrop.sky[0] }]}>
+    <View style={[styles.fill, { backgroundColor: backdrop.sky[0] }]} pointerEvents={focused ? 'auto' : 'none'}>
       <Sky colors={backdrop.sky} scrollX={scrollX} viewW={width} worldW={worldW} spins={sunSpins} />
 
       <YardScroll
@@ -181,6 +191,7 @@ export default function Home() {
               isNew={justWelcomed.includes(v.category_id)}
               onOpenCloset={openCloset}
               onTap={setSelected}
+              active={focused}
               mood={mood}
               moneyLines={moneyLines}
               fedAt={fedAt[v.dog.id]}

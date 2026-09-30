@@ -10,6 +10,11 @@ import { confirm } from '@/lib/confirm'
 import { useSession } from '@/lib/session'
 import { border, colors, radius } from '@/theme'
 
+// ponytail: sign-in UI only for now; everyone stays a guest. Flip to true once Supabase
+// email codes / Google are set up (the real flows are in lib/auth.ts). Apple needs a paid team.
+const SIGN_IN_LIVE = false
+const SOON = 'Coming soon! For now your pups and ledger stay on this phone as a guest.'
+
 const PROVIDER_NAME: Record<string, string> = { apple: 'Apple', google: 'Google', email: 'Email' }
 
 /** Me → account: save the guest with Google or email, sign in to an existing account, or sign out. */
@@ -30,6 +35,7 @@ function GuestCard() {
   const [code, setCode] = useState('')
 
   useEffect(() => {
+    if (!SIGN_IN_LIVE) return
     enabledProviders()
       .then((p) => setGoogle(!!p.google))
       .catch(() => {}) // offline: email only
@@ -79,7 +85,9 @@ function GuestCard() {
       <T variant="title">{mode === 'save' ? 'Keep your pups safe' : 'Welcome back'}</T>
       <T variant="small">
         {mode === 'save'
-          ? `You’re a guest. Save this account with ${google ? 'Google or email' : 'email'} so your ledger and pups follow you to a new phone.`
+          ? SIGN_IN_LIVE
+            ? `You’re a guest. Save this account with ${google ? 'Google or email' : 'email'} so your ledger and pups follow you to a new phone.`
+            : 'You’re a guest. Soon you’ll be able to save this account with Apple, Google or email so your ledger and pups follow you to a new phone.'
           : 'Sign in to the account you saved on another phone. This phone’s guest data will be replaced.'}
       </T>
       <Segmented
@@ -95,15 +103,22 @@ function GuestCard() {
         }}
       />
 
-      {google && (
-        <ProviderButton label={mode === 'save' ? 'Continue with Google' : 'Sign in with Google'} icon={<GoogleG />} onPress={provider(withGoogle)} />
+      {!SIGN_IN_LIVE && (
+        <ProviderButton label={mode === 'save' ? 'Continue with Apple' : 'Sign in with Apple'} icon={<AppleLogo />} onPress={() => setHint(SOON)} dark />
+      )}
+      {(google || !SIGN_IN_LIVE) && (
+        <ProviderButton
+          label={mode === 'save' ? 'Continue with Google' : 'Sign in with Google'}
+          icon={<GoogleG />}
+          onPress={SIGN_IN_LIVE ? provider(withGoogle) : () => setHint(SOON)}
+        />
       )}
 
-      {emailStep === 'closed' ? (
+      {!SIGN_IN_LIVE || emailStep === 'closed' ? (
         <ProviderButton
           label={mode === 'save' ? 'Continue with email' : 'Sign in with email'}
           icon={<Envelope />}
-          onPress={() => setEmailStep('address')}
+          onPress={() => (SIGN_IN_LIVE ? setEmailStep('address') : setHint(SOON))}
         />
       ) : emailStep === 'address' ? (
         <View style={styles.emailBox}>
@@ -151,7 +166,7 @@ function GuestCard() {
 
       {busy && <ActivityIndicator color={colors.ink} />}
       {hint && (
-        <T variant="small" style={{ color: colors.neg }}>
+        <T variant="small" style={{ color: hint === SOON ? colors.inkSoft : colors.neg }}>
           {hint}
         </T>
       )}
@@ -193,12 +208,29 @@ function SignedInCard({ email, providers }: { email?: string; providers: string[
   )
 }
 
-function ProviderButton({ label, icon, onPress }: { label: string; icon: React.ReactNode; onPress: () => void }) {
+function ProviderButton({ label, icon, onPress, dark }: { label: string; icon: React.ReactNode; onPress: () => void; dark?: boolean }) {
   return (
-    <Pressable onPress={onPress} accessibilityRole="button" style={({ pressed }) => [styles.providerBtn, pressed && styles.pressed]}>
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      style={({ pressed }) => [styles.providerBtn, dark && styles.darkBtn, pressed && styles.pressed]}
+    >
       {icon}
-      <T variant="bodyBold">{label}</T>
+      <T variant="bodyBold" style={dark && { color: '#fff' }}>
+        {label}
+      </T>
     </Pressable>
+  )
+}
+
+function AppleLogo() {
+  return (
+    <Svg width={18} height={20} viewBox="0 0 24 24">
+      <Path
+        fill="#fff"
+        d="M16.37 12.79c-.02-2.2 1.8-3.26 1.88-3.31-1.03-1.5-2.62-1.7-3.19-1.73-1.36-.14-2.65.8-3.34.8-.69 0-1.75-.78-2.88-.76-1.48.02-2.85.86-3.61 2.19-1.54 2.67-.39 6.62 1.11 8.79.73 1.06 1.6 2.25 2.75 2.21 1.1-.04 1.52-.71 2.85-.71 1.33 0 1.71.71 2.88.69 1.19-.02 1.94-1.08 2.67-2.14.84-1.23 1.19-2.42 1.21-2.48-.03-.01-2.32-.89-2.33-3.55ZM14.17 6.33c.61-.74 1.02-1.77.91-2.79-.88.04-1.94.59-2.57 1.32-.56.65-1.06 1.7-.93 2.7.98.08 1.98-.5 2.59-1.23Z"
+      />
+    </Svg>
   )
 }
 
@@ -236,6 +268,7 @@ const styles = StyleSheet.create({
     borderColor: colors.ink,
     borderRadius: radius.md,
   },
+  darkBtn: { backgroundColor: '#111' },
   pressed: { transform: [{ scale: 0.98 }], opacity: 0.8 },
   emailBox: { gap: 8 },
   code: { fontSize: 22, letterSpacing: 6, textAlign: 'center' },
