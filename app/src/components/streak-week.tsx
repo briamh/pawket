@@ -1,4 +1,5 @@
 import { Image } from 'expo-image'
+import type { ReactNode } from 'react'
 import { StyleSheet, View } from 'react-native'
 
 import { T } from '@/components/ui'
@@ -21,8 +22,8 @@ export const MILESTONES = [3, 7, 14, 30, 60, 100, 365]
 /** Days of this streak week already counted (0–7). */
 export const weekDone = (streak: number, todayCounted: boolean) => (todayCounted ? ((streak - 1) % 7) + 1 : streak % 7)
 
-/** The 7-day check-in grid: counted days ticked, today highlighted. */
-export function StreakWeek({ streak, todayCounted }: { streak: number; todayCounted: boolean }) {
+/** The 7-day check-in grid: counted days ticked, today highlighted. `stamp` replaces today's rewards once claimed. */
+export function StreakWeek({ streak, todayCounted, stamp }: { streak: number; todayCounted: boolean; stamp?: ReactNode }) {
   const done = weekDone(streak, todayCounted)
   return (
     <View style={styles.grid}>
@@ -34,6 +35,8 @@ export function StreakWeek({ streak, todayCounted }: { streak: number; todayCoun
             <T style={styles.day}>{isToday ? 'Today' : `Day ${i + 1}`}</T>
             {isDone && !isToday ? (
               <T style={styles.tick}>✓</T>
+            ) : isToday && stamp ? (
+              stamp
             ) : (
               <View style={styles.rewards}>
                 <Reward icon={icons.treat} n={r.treats} />

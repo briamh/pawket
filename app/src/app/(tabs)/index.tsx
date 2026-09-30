@@ -7,9 +7,9 @@ import { ScrollView } from 'react-native-gesture-handler'
 import Animated, { FadeIn, FadeOut, useAnimatedScrollHandler, useSharedValue, ZoomIn } from 'react-native-reanimated'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
+import { DayRewardModal } from '@/components/day-reward'
 import { drawStyle, Pup } from '@/components/pup'
 import { Sky, sunBox, useParallax } from '@/components/sky'
-import { StreakWeek } from '@/components/streak-week'
 import { Bar, BiscuitPill, T } from '@/components/ui'
 import { Weather } from '@/components/weather'
 import { YardPup } from '@/components/yard-pup'
@@ -23,7 +23,7 @@ import { formatCents } from '@/lib/money'
 import { toDay } from '@/lib/dates'
 import { backdropById, dogById, DOGS, friendLevel, MAX_DAILY_VISITS, type Dog } from '@/lib/pups'
 import { useSession } from '@/lib/session'
-import { useYard, type DayReward, type PupStyle } from '@/lib/yard'
+import { useYard, type PupStyle } from '@/lib/yard'
 import { border, colors, fonts, radius, shadow } from '@/theme'
 
 // The backdrop art is 2282×1704; it fills the screen height and scrolls sideways.
@@ -77,6 +77,16 @@ export default function Home() {
   ).data
   const { mood, left } = useMemo(() => budgetMood(budgets ?? []), [budgets])
   const moneyLines = useMemo(() => talkAbout(budgets ?? []), [budgets])
+
+  // The visits + budget chip above the + button fades into a small bubble when tapped.
+  const [chipHidden, setChipHidden] = useState(false)
+  useEffect(() => {
+    db.getFirstAsync<{ value: string }>("select value from meta where key = 'yard:chip'").then((r) => setChipHidden(r?.value === 'hidden'))
+  }, [db])
+  const toggleChip = () => {
+    setChipHidden(!chipHidden)
+    db.runAsync("insert or replace into meta (key, value) values ('yard:chip', ?)", chipHidden ? 'shown' : 'hidden')
+  }
 
   const [welcomed, setWelcomed] = useState<string[] | null>(null)
   useEffect(() => {
@@ -212,19 +222,34 @@ export default function Home() {
           </Pressable>
         ))}
       </View>
-      <View style={[styles.visits, shadow, { bottom: insets.bottom + 88 }]}>
-        <Image source={icons.pets} style={{ width: 22, height: 22 }} />
-        <T variant="small" style={{ color: colors.ink }}>
-          {inYard.length
-            ? `${inYard.length}/${MAX_DAILY_VISITS} pups visited today`
-            : 'Log an expense to invite a pup'}
-        </T>
-        {left !== null && (
-          <T variant="small" style={{ color: MOOD_COLOR[mood] }}>
-            · {left < 0 ? `${formatCents(-left)} over budget` : `${formatCents(left)} left`}
-          </T>
-        )}
-      </View>
+      {chipHidden ? (
+        <Animated.View key="mini" entering={FadeIn.duration(250)} exiting={FadeOut.duration(200)} style={[styles.visitsMini, shadow, { bottom: insets.bottom + 88 }]}>
+          <Pressable
+            onPress={toggleChip}
+            hitSlop={8}
+            accessibilityRole="button"
+            accessibilityLabel="Show today's visits and budget"
+            // a tight or blown budget still tints the bubble
+            style={[styles.miniBtn, left !== null && mood !== 'happy' && { borderColor: MOOD_COLOR[mood], borderWidth: 2.5 }]}
+          >
+            <Image source={icons.pets} style={{ width: 24, height: 24 }} />
+          </Pressable>
+        </Animated.View>
+      ) : (
+        <Animated.View key="chip" entering={FadeIn.duration(250)} exiting={FadeOut.duration(200)} style={[styles.visits, shadow, { bottom: insets.bottom + 88 }]}>
+          <Pressable onPress={toggleChip} accessibilityRole="button" accessibilityHint="Tap to tuck it away" style={styles.visitsRow}>
+            <Image source={icons.pets} style={{ width: 22, height: 22 }} />
+            <T variant="small" style={{ color: colors.ink }}>
+              {inYard.length ? `${inYard.length}/${MAX_DAILY_VISITS} pups visited today` : 'Log an expense to invite a pup'}
+            </T>
+            {left !== null && (
+              <T variant="small" style={{ color: MOOD_COLOR[mood] }}>
+                · {left < 0 ? `${formatCents(-left)} over budget` : `${formatCents(left)} left`}
+              </T>
+            )}
+          </Pressable>
+        </Animated.View>
+      )}
       {session.status === 'error' && (
         <View style={[styles.offline, { top: insets.top + 56 }]}>
           <T variant="small" style={{ color: colors.ink }}>
@@ -258,7 +283,7 @@ export default function Home() {
       )}
 
       {arriving && <VisitModal dog={arriving.dog} category={arriving.name} style={yard.style} onWelcome={welcome} />}
-      {!arriving && yard.reward && <RewardModal reward={yard.reward} onClose={yard.dismissReward} />}
+      {!arriving && yard.reward && <DayRewardModal reward={yard.reward} onClose={yard.dismissReward} />}
       {!arriving && !yard.reward && yard.newUnlocks[0] && (
         <UnlockModal dog={dogById(yard.newUnlocks[0])} style={yard.style} onClose={yard.dismissUnlock} />
       )}
@@ -414,33 +439,6 @@ function UnlockModal({ dog, style, onClose }: { dog: Dog; style: PupStyle; onClo
   )
 }
 
-/** "Paw Streak N!" after the first entry (or No-spend) of the day. */
-function RewardModal({ reward, onClose }: { reward: DayReward; onClose: () => void }) {
-  return (
-    <Modal transparent animationType="fade" onRequestClose={onClose}>
-      <Pressable style={styles.scrim} onPress={onClose}>
-        <Animated.View entering={ZoomIn.springify().damping(14)} style={styles.card}>
-          <View style={[styles.ribbon, { backgroundColor: colors.butterDeep }]}>
-            <T variant="title">Day {reward.slot} check-in</T>
-          </View>
-          <Image source={icons.streak} style={{ width: 72, height: 72 }} contentFit="contain" />
-          <T style={styles.streakBig}>{reward.streak}</T>
-          <T variant="title">{reward.streak === 1 ? 'day streak — nice start!' : 'days in a row!'}</T>
-          <StreakWeek streak={reward.streak} todayCounted />
-          <View style={styles.rewardRow}>
-            <BiscuitPill value={reward.treats} icon={icons.treat} />
-            {reward.biscuits > 0 && <BiscuitPill value={reward.biscuits} />}
-          </View>
-          {reward.sitter && <T variant="small">Milestone! +1 dog sitter to protect your streak.</T>}
-          <Pressable onPress={onClose} accessibilityRole="button" style={({ pressed }) => [styles.butterBtn, pressed && { transform: [{ scale: 0.97 }] }]}>
-            <T variant="title">Woof!</T>
-          </Pressable>
-        </Animated.View>
-      </Pressable>
-    </Modal>
-  )
-}
-
 function SwitchLoader({ to }: { to: PupStyle }) {
   return (
     <Animated.View entering={FadeIn.duration(150)} exiting={FadeOut.duration(250)} style={styles.loader}>
@@ -479,8 +477,6 @@ const styles = StyleSheet.create({
     borderWidth: border.thin,
     borderColor: colors.paper,
   },
-  streakBig: { fontFamily: fonts.displayBold, fontSize: 48, lineHeight: 54, color: colors.pinkDeep },
-  rewardRow: { flexDirection: 'row', gap: 8 },
   sideLabel: { fontFamily: fonts.display, fontSize: 11 },
   toggle: {
     flexDirection: 'row',
@@ -496,11 +492,18 @@ const styles = StyleSheet.create({
   visits: {
     position: 'absolute',
     alignSelf: 'center',
-    flexDirection: 'row',
+    backgroundColor: colors.paper,
+    borderWidth: border.thin,
+    borderColor: colors.ink,
+    borderRadius: radius.pill,
+  },
+  visitsRow: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 5, paddingHorizontal: 12 },
+  visitsMini: { position: 'absolute', left: 14, borderRadius: radius.pill },
+  miniBtn: {
+    width: 40,
+    height: 40,
     alignItems: 'center',
-    gap: 6,
-    paddingVertical: 5,
-    paddingHorizontal: 12,
+    justifyContent: 'center',
     backgroundColor: colors.paper,
     borderWidth: border.thin,
     borderColor: colors.ink,

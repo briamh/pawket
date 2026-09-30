@@ -132,6 +132,10 @@ Build **Pawket**, an English personal-budgeting app for **iPhone and Android**, 
     - `receipt_path` syncs like other entry fields. Removing the receipt or deleting the entry deletes the file (best effort).
     - Ledger rows show a thumbnail (signed URLs, cached by path + `updated_at`); tapping it opens `app/receipt.tsx` (full screen, pinch to zoom).
     - No Biscuit reward for receipts (the user's choice).
+- **Yard polish** (2026-09-29):
+  - Tap the visits/budget chip above + to fade it into a small paw bubble at bottom-left (tinted when the budget is tight or over); tap the bubble to bring it back. Saved per device in `meta` (`yard:chip`).
+  - Check-in celebration (`components/day-reward.tsx`, replaces the old `RewardModal`): flame pops and wiggles over turning doodle sun rays, treats/biscuits/paws burst out, the streak number ticks up, a paw stamp thumps onto today's box (`StreakWeek`'s `stamp` slot), reward pills pop in, and "Woof!" flies them up to the wallet pills. Skipped when the phone's Reduce Motion is on.
+  - To preview it, temporarily render `<DayRewardModal reward={{ streak: 7, slot: 7, treats: 3, biscuits: 50, sitter: true }} … />` in the yard.
 - **Verified** in the iPhone 18 Pro simulator (step 5: permission prompt, 6 reminders at 8 PM rescheduled without duplicates, receipt upload / thumbnail / viewer / remove). Earlier steps also on web. Checks pass: `tsc`, `expo lint`, `jest` (24 tests: money math, schedule dates, reminder times, pup shuffle, budget talk). `expo-doctor` 21/21 after the 2026-09-29 Expo patch updates.
 
 ### In progress
@@ -220,6 +224,7 @@ Build **Pawket**, an English personal-budgeting app for **iPhone and Android**, 
   - Prices in `lib/pups.ts` ↔ `public.shop_items` (treat 15, sitter 60)
 - To test SQL functions, run them inside a `do $$ … raise exception … $$` block: it rolls back, and the results come back in the error message. Scratch guest: `effe0d4d…`.
 - Simulator has no camera: test receipts with "Choose from Photos". `xcrun simctl addmedia <UDID> file.jpg` adds a photo.
+- Dev-build gotcha: launching the app *and* opening the dev-client URL at once can crash it ("app context has been lost"). Open the URL alone with the app closed.
 - If `expo run:ios` fails at `pod install` after Expo patch updates, run `pod update ExpoModulesWorklets ExpoModulesCore --no-repo-update` in `app/ios`, then build again.
 - The simulator guest (`6cc25b55…`) has a 7-day streak, Golden unlocked, and a $100 budget (pups "worried").
 - Commits end with `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`. Never commit secrets.
