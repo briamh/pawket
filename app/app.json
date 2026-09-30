@@ -51,6 +51,20 @@
             "enableSceneSupport": true
           }
         }
+      ],
+      [
+        "expo-notifications",
+        {
+          "color": "#EC8497"
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Pawket uses your photos so you can attach a receipt to an entry.",
+          "cameraPermission": "Pawket uses the camera so you can snap a receipt for an entry.",
+          "microphonePermission": false
+        }
       ]
     ],
     "experiments": {

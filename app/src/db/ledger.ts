@@ -51,17 +51,18 @@ export type EntryInput = {
   amountCents: number
   note: string
   occurredAt: string
+  receiptPath: string | null
 }
 
-export async function createEntry(db: SQLiteDatabase, userId: string, input: EntryInput) {
+/** `id` can be chosen up front, so a receipt can upload before the entry is saved. */
+export async function createEntry(db: SQLiteDatabase, userId: string, input: EntryInput, id = randomUUID()) {
   const book = await getDefaultBook(db)
   if (!book) throw new Error('Your ledger is still loading. Try again in a moment.')
-  const id = randomUUID()
   const t = now()
   await db.withTransactionAsync(async () => {
     await db.runAsync(
-      `insert into entries (id, user_id, book_id, category_id, account_id, type, amount_cents, note, occurred_at, created_at, updated_at)
-       values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      `insert into entries (id, user_id, book_id, category_id, account_id, type, amount_cents, note, occurred_at, receipt_path, created_at, updated_at)
+       values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       id,
       userId,
       book.id,
@@ -71,6 +72,7 @@ export async function createEntry(db: SQLiteDatabase, userId: string, input: Ent
       input.amountCents,
       input.note.trim(),
       input.occurredAt,
+      input.receiptPath,
       t,
       t,
     )
@@ -83,7 +85,7 @@ export async function createEntry(db: SQLiteDatabase, userId: string, input: Ent
 export async function updateEntry(db: SQLiteDatabase, id: string, input: EntryInput) {
   await db.withTransactionAsync(async () => {
     await db.runAsync(
-      `update entries set type = ?, category_id = ?, account_id = ?, amount_cents = ?, note = ?, occurred_at = ?, updated_at = ?
+      `update entries set type = ?, category_id = ?, account_id = ?, amount_cents = ?, note = ?, occurred_at = ?, receipt_path = ?, updated_at = ?
        where id = ?`,
       input.type,
       input.categoryId,
@@ -91,6 +93,7 @@ export async function updateEntry(db: SQLiteDatabase, id: string, input: EntryIn
       input.amountCents,
       input.note.trim(),
       input.occurredAt,
+      input.receiptPath,
       now(),
       id,
     )

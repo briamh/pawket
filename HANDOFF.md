@@ -1,4 +1,4 @@
-# Pawket — context handoff (as of 2026-09-29, after habit-loop step 4)
+# Pawket — context handoff (as of 2026-09-29, after habit-loop step 5)
 
 Paste this into a new chat to continue. The project lives at `/Users/brianhuang/VibeCode-App-1` (a git repo).
 
@@ -120,8 +120,19 @@ Build **Pawket**, an English personal-budgeting app for **iPhone and Android**, 
     - **glum** when over (pups sit and nap, "…", and only perk up when tapped).
   - The visits chip shows what's left of the overall budget ("$15.82 left", or "$X over budget"), the same figure as the Ledger, in the mood colour.
   - Tapped pups talk about the real numbers ("Coffee budget: $12.00 left (30%)"): always when it's tight, otherwise half the time. With no budget set they suggest making one.
-  - Next habit-loop steps: 5 notifications + receipts (one rebuild), 6 sign-in. Still open from the design: month-end report card, savings-step cheer. Also still open: animated sheets for the 5 new breeds, special treats that attract a breed, Lv3 signature outfits.
-- **Verified** in the web preview and the iPhone 18 Pro simulator. Checks pass: `tsc`, `expo lint`, `jest` (13 tests: money math, schedule dates, pup shuffle). `expo-doctor` 21/21 after the 2026-09-29 Expo patch updates.
+  - Next habit-loop step: 6 sign-in. Still open from the design: month-end report card, savings-step cheer. Also still open: animated sheets for the 5 new breeds, special treats that attract a breed, Lv3 signature outfits.
+- **Habit loop step 5: Reminders + receipt photos** (2026-09-29). **Phones only**: the user said web doesn't need these, so both are hidden or skipped on web.
+  - New native modules: `expo-notifications`, `expo-image-picker`, `expo-image-manipulator` (plugins and permission text in `app.json`).
+  - Reminders (`lib/reminders.ts`, run by `useReminders()` in `_layout.tsx`): local notifications only. On open, on resume, when today counts, or when the setting changes, the app cancels everything and schedules the next 7 days at the chosen time (`reminderTimes` in `lib/dates.ts`, tested), skipping today once it counts. So they stop after 7 days without opening the app.
+    - The text names that day's first pup from `dogsForDay`.
+    - Permission is asked once, after the first "A pup is visiting!" welcome (`askOnce`).
+    - The setting (on/off plus time in 30-min steps, default 8:00 PM) is in Me and stored in the local `meta` table under `reminder`.
+  - Receipts (`lib/receipts.ts`): a camera chip on the add sheet opens a menu with Take photo / Choose from Photos / View / Remove.
+    - The photo is shrunk to 1600px JPEG and uploaded **as soon as it's picked**, to `receipts/<user_id>/<entry_id>.jpg`. New entries get their id up front (`createEntry(..., id)`). Save waits for the upload. Offline, the upload fails with a clear hint and the entry saves without a photo.
+    - `receipt_path` syncs like other entry fields. Removing the receipt or deleting the entry deletes the file (best effort).
+    - Ledger rows show a thumbnail (signed URLs, cached by path + `updated_at`); tapping it opens `app/receipt.tsx` (full screen, pinch to zoom).
+    - No Biscuit reward for receipts (the user's choice).
+- **Verified** in the iPhone 18 Pro simulator (step 5: permission prompt, 6 reminders at 8 PM rescheduled without duplicates, receipt upload / thumbnail / viewer / remove). Earlier steps also on web. Checks pass: `tsc`, `expo lint`, `jest` (24 tests: money math, schedule dates, reminder times, pup shuffle, budget talk). `expo-doctor` 21/21 after the 2026-09-29 Expo patch updates.
 
 ### In progress
 
@@ -130,7 +141,7 @@ Build **Pawket**, an English personal-budgeting app for **iPhone and Android**, 
 ### Still open (not built in the real app)
 
 - **Yard extras not ported yet:** pull-down daily receipt, sky parallax and drifting clouds, pan arrows/minimap, nearby pups reacting to a tap, +1 Biscuit for petting, +2 for income, edge auto-pan while carrying a pup. Closet/shop changes need a connection (they roll back offline).
-- **Receipt photos:** camera, the `receipts` bucket, on-device receipt scanning.
+- **Receipts:** on-device receipt scanning (read the total from the photo).
 - **Real sign-in:** Apple / Google / email linked to the guest account. Turn on Supabase "leaked password protection" then.
 - **Later:**
   - Daily check-in, streaks, gifts and achievements.
@@ -208,6 +219,8 @@ Build **Pawket**, an English personal-budgeting app for **iPhone and Android**, 
   - `FRIEND_LEVELS` (`lib/pups.ts`) ↔ `_level`
   - Prices in `lib/pups.ts` ↔ `public.shop_items` (treat 15, sitter 60)
 - To test SQL functions, run them inside a `do $$ … raise exception … $$` block: it rolls back, and the results come back in the error message. Scratch guest: `effe0d4d…`.
+- Simulator has no camera: test receipts with "Choose from Photos". `xcrun simctl addmedia <UDID> file.jpg` adds a photo.
+- If `expo run:ios` fails at `pod install` after Expo patch updates, run `pod update ExpoModulesWorklets ExpoModulesCore --no-repo-update` in `app/ios`, then build again.
 - The simulator guest (`6cc25b55…`) has a 7-day streak, Golden unlocked, and a $100 budget (pups "worried").
 - Commits end with `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`. Never commit secrets.
 
@@ -215,23 +228,7 @@ Build **Pawket**, an English personal-budgeting app for **iPhone and Android**, 
 
 1. `cd /Users/brianhuang/VibeCode-App-1 && git status && git log --oneline -1`. Expect a clean tree on `phase-1-app-foundation`.
 2. Start the dev server (`preview_start {name: "pawket-app-web"}`) and reopen the simulator app with the URL above to confirm it loads.
-3. Tell the user the plan for **habit-loop step 5: gentle reminders + receipt photos** and **wait for "go"**. Suggested plan:
-   - **Install:** `cd app && npx expo install expo-notifications expo-image-picker`. Add their config plugins in `app/app.json` with gentle permission text (camera and photos for receipts, notifications).
-   - **Rebuild iOS once:** `LANG=en_US.UTF-8 npx expo run:ios --no-bundler`. Tell the user it takes about 5 minutes.
-   - **Reminders:** local only, no push server.
-     - Setting: on/off plus a time, default 8pm, in the Me screen.
-     - Ask for permission *after* the first visit welcome, not at launch.
-     - Whenever the app opens or `yard.today` becomes counted: cancel everything and schedule one reminder for each of the next 7 days, skipping today if it already counts. This gives "pause after 7 quiet days" for free.
-     - Text comes from yesterday's pup, e.g. "Mochi saved you a spot 🐾".
-   - **Receipt photos:** a camera/photo button on the add sheet (`app/add.tsx`).
-     - Resize the image, upload it to the `receipts` bucket at `<user_id>/<entry_id>.jpg`, and set `entries.receipt_path` through the normal outbox write.
-     - Show a thumbnail on ledger rows and a full-screen viewer. Offline: say "uploads when online" or queue it.
-     - Design reference: `mockup/src/components/ReceiptPhoto.jsx`.
-     - Optional: +1 Biscuit per receipt, via a server function only.
-   - **Verify:**
-     - Schedule a reminder, log an entry, and confirm it's cancelled (`getAllScheduledNotificationsAsync`).
-     - Attach a receipt on iOS and on web, confirm it's in storage, and view it.
-4. Then offer **step 6: sign-in** (Apple / Google / email linked to the guest account, plus turning on leaked-password protection), or the open items above, and let the user pick.
-5. After each step: run the checks, verify on web **and** the iOS simulator, commit, push, and update this file.
+3. Offer **step 6: sign-in** (Apple / Google / email linked to the guest account, plus turning on leaked-password protection), or the open items above, and let the user pick.
+4. After each step: run the checks, verify in the iOS simulator (the user focuses on mobile now; web just has to keep loading), commit, push, and update this file.
 
 Before using any Expo API, read `app/AGENTS.md` (it says to fetch the Expo v57 docs first).

@@ -1,12 +1,15 @@
 import { Image } from 'expo-image'
 import { router } from 'expo-router'
-import { Pressable, StyleSheet, View } from 'react-native'
+import { useSQLiteContext } from 'expo-sqlite'
+import { useEffect, useState } from 'react'
+import { Linking, Platform, Pressable, StyleSheet, Switch, View } from 'react-native'
 
 import { Page } from '@/components/page'
 import { Card, ScreenHeader, T } from '@/components/ui'
 import { useSync } from '@/db/sync'
 import { useLiveQuery } from '@/db/use-live-query'
 import { icons, stickers } from '@/lib/art'
+import { getReminder, permissionStatus, requestPermission, setReminder, type Reminder } from '@/lib/reminders'
 import { useSession } from '@/lib/session'
 import { useYard } from '@/lib/yard'
 import { border, colors, radius } from '@/theme'
@@ -62,6 +65,8 @@ export default function Me() {
         <LinkRow icon="notebook" label="Categories" onPress={() => router.push('/categories')} />
       </Card>
 
+      {Platform.OS !== 'web' && <ReminderCard />}
+
       {(session.status === 'error' || sync.status === 'error') && (
         <Card style={styles.warn}>
           <T variant="bodyBold">Can’t reach Pawket’s cloud</T>
@@ -76,6 +81,79 @@ export default function Me() {
       )}
     </Page>
   )
+}
+
+/** Daily reminder: on/off and the time, in half-hour steps. */
+function ReminderCard() {
+  const db = useSQLiteContext()
+  const [reminder, setLocal] = useState<Reminder | null>(null)
+  const [permission, setPermission] = useState<string>('granted')
+  useEffect(() => {
+    getReminder(db).then(setLocal)
+    permissionStatus().then(setPermission)
+  }, [db])
+  if (!reminder) return null
+
+  const save = (next: Reminder) => {
+    setLocal(next)
+    setReminder(db, next)
+  }
+  const allow = async () => {
+    await requestPermission()
+    setPermission(await permissionStatus())
+  }
+  const toggle = (on: boolean) => {
+    save({ ...reminder, on })
+    if (on && permission === 'undetermined') allow()
+  }
+  const step = (by: number) => save({ ...reminder, minutes: (reminder.minutes + by + 24 * 60) % (24 * 60) })
+
+  return (
+    <Card style={styles.rows}>
+      <Row icon="calendar" label="Daily reminder">
+        <Switch
+          value={reminder.on}
+          onValueChange={toggle}
+          trackColor={{ true: colors.mintDeep, false: colors.line }}
+          accessibilityLabel="Daily reminder"
+        />
+      </Row>
+      {reminder.on && (
+        <View style={styles.row}>
+          <T style={{ flex: 1, paddingLeft: 42 }}>Remind me at</T>
+          <Pressable onPress={() => step(-30)} hitSlop={8} accessibilityRole="button" accessibilityLabel="Earlier" style={styles.stepBtn}>
+            <T variant="bodyBold">−</T>
+          </Pressable>
+          <T variant="bodyBold" style={styles.time}>
+            {clock(reminder.minutes)}
+          </T>
+          <Pressable onPress={() => step(30)} hitSlop={8} accessibilityRole="button" accessibilityLabel="Later" style={styles.stepBtn}>
+            <T variant="bodyBold">+</T>
+          </Pressable>
+        </View>
+      )}
+      {reminder.on && permission !== 'granted' ? (
+        <T
+          variant="small"
+          style={[styles.note, { color: colors.neg }]}
+          onPress={permission === 'denied' ? () => Linking.openSettings() : allow}
+          accessibilityRole="button"
+        >
+          {permission === 'denied' ? 'Notifications are off for Pawket. Tap to open Settings.' : 'Tap to allow notifications.'}
+        </T>
+      ) : (
+        <T variant="small" style={styles.note}>
+          At most one a day, only if you haven’t logged yet. They take a break after a quiet week.
+        </T>
+      )}
+    </Card>
+  )
+}
+
+/** 1200 → "8:00 PM". */
+const clock = (minutes: number) => {
+  const h = Math.floor(minutes / 60)
+  return `${h % 12 || 12}:${String(minutes % 60).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`
 }
 
 /** "just now", "5 min ago", "2 h ago". */
@@ -125,6 +203,18 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10 },
   rowIcon: { width: 32, height: 32 },
   rowRight: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  stepBtn: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    borderWidth: border.thin,
+    borderColor: colors.ink,
+    backgroundColor: colors.cream,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  note: { paddingBottom: 8 },
+  time: { minWidth: 72, textAlign: 'center', fontVariant: ['tabular-nums'] },
   dot: { width: 9, height: 9, borderRadius: 5 },
   warn: { backgroundColor: colors.pink, gap: 4, borderRadius: radius.md },
   center: { textAlign: 'center' },

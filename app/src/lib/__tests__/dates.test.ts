@@ -1,6 +1,6 @@
 import { describe, expect, it } from '@jest/globals'
 
-import { firstOnOrAfter, nextOccurrence, occurrence, occurrenceIndex } from '../dates'
+import { firstOnOrAfter, nextOccurrence, occurrence, occurrenceIndex, reminderTimes } from '../dates'
 
 describe('occurrence', () => {
   it('keeps the start day of month and clamps short months', () => {
@@ -33,5 +33,23 @@ describe('occurrenceIndex / firstOnOrAfter', () => {
     expect(occurrenceIndex('monthly', '2026-01-31', '2026-04-29')).toBe(2)
     expect(firstOnOrAfter('monthly', '2026-01-15', '2026-09-15')).toBe('2026-09-15')
     expect(firstOnOrAfter('monthly', '2026-01-15', '2026-09-16')).toBe('2026-10-15')
+  })
+})
+
+describe('reminderTimes', () => {
+  const at8pm = { on: true, minutes: 20 * 60 }
+  const morning = new Date(2026, 8, 29, 9, 0)
+  it('schedules the next 7 evenings, today included while it has not counted', () => {
+    const times = reminderTimes(at8pm, false, morning)
+    expect(times).toHaveLength(7)
+    expect(times[0]).toEqual(new Date(2026, 8, 29, 20, 0))
+    expect(times[6]).toEqual(new Date(2026, 9, 5, 20, 0))
+  })
+  it('skips today once it counts, or once 8pm has passed', () => {
+    expect(reminderTimes(at8pm, true, morning)[0]).toEqual(new Date(2026, 8, 30, 20, 0))
+    expect(reminderTimes(at8pm, false, new Date(2026, 8, 29, 21, 0))).toHaveLength(6)
+  })
+  it('schedules nothing when turned off', () => {
+    expect(reminderTimes({ ...at8pm, on: false }, false, morning)).toEqual([])
   })
 })

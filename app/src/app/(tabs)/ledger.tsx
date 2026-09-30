@@ -1,3 +1,4 @@
+import { Image } from 'expo-image'
 import { router } from 'expo-router'
 import { useMemo, useState } from 'react'
 import { Pressable, StyleSheet, View } from 'react-native'
@@ -13,7 +14,9 @@ import { budgetState, listBudgetsForMonth } from '@/db/money'
 import { useSync } from '@/db/sync'
 import type { EntryRow } from '@/db/types'
 import { useLiveQuery } from '@/db/use-live-query'
+import { icons } from '@/lib/art'
 import { formatCents, MONTHS, WEEKDAYS } from '@/lib/money'
+import { useReceiptUrls } from '@/lib/receipts'
 import { colors, fonts } from '@/theme'
 
 const totals = (list: EntryRow[]) =>
@@ -37,6 +40,7 @@ export default function Ledger() {
   const [tab, setTab] = useState<'records' | 'stats' | 'accounts'>('records')
   const entries = useLiveQuery(`month:${ym.y}-${ym.m}`, ['entries', 'categories'], (db) => listEntriesForMonth(db, ym.y, ym.m))
   const list = useMemo(() => entries.data ?? [], [entries.data])
+  const receipts = useReceiptUrls(useMemo(() => list.flatMap((e) => (e.receipt_path ? [e.receipt_path] : [])), [list]))
   const isCurrent = ym.y === now.getFullYear() && ym.m === now.getMonth()
 
   const days = useMemo(() => {
@@ -107,7 +111,7 @@ export default function Ledger() {
               />
             </Card>
           ) : (
-            days.map((day) => <DayCard key={dayKey(day[0].occurred_at)} day={day} />)
+            days.map((day) => <DayCard key={dayKey(day[0].occurred_at)} day={day} receipts={receipts} />)
           )}
         </>
       )}
@@ -175,7 +179,7 @@ function BudgetLine({ spent, limit }: { spent: number; limit: number }) {
   )
 }
 
-function DayCard({ day }: { day: EntryRow[] }) {
+function DayCard({ day, receipts }: { day: EntryRow[]; receipts: Partial<Record<string, string>> }) {
   const d = new Date(day[0].occurred_at)
   const { spent, income } = totals(day)
   return (
@@ -205,6 +209,21 @@ function DayCard({ day }: { day: EntryRow[] }) {
               </T>
             )}
           </View>
+          {e.receipt_path && (
+            <Pressable
+              onPress={() => router.push({ pathname: '/receipt', params: { path: e.receipt_path! } })}
+              accessibilityRole="button"
+              accessibilityLabel="View receipt"
+              hitSlop={6}
+            >
+              <Image
+                // cached per edit: a replaced photo keeps its path but bumps updated_at
+                source={receipts[e.receipt_path] ? { uri: receipts[e.receipt_path], cacheKey: `${e.receipt_path}@${e.updated_at}` } : icons.receipt}
+                style={styles.receipt}
+                contentFit="cover"
+              />
+            </Pressable>
+          )}
           <T style={[styles.amount, e.type === 'income' && { color: colors.pos }]}>
             {e.type === 'expense' ? '−' : '+'}
             {formatCents(e.amount_cents)}
@@ -269,6 +288,7 @@ const styles = StyleSheet.create({
   },
   dayTitle: { fontFamily: fonts.display, fontSize: 14 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8 },
+  receipt: { width: 34, height: 34, borderRadius: 8, borderWidth: 1.5, borderColor: colors.ink },
   rowDivider: { borderTopWidth: 1, borderColor: '#f3eee4' },
   rowMid: { flex: 1, minWidth: 0 },
   amount: { fontFamily: fonts.display, fontSize: 15 },

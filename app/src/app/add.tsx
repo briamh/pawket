@@ -1,10 +1,11 @@
+import { randomUUID } from 'expo-crypto'
 import { Image } from 'expo-image'
 import { router, useLocalSearchParams } from 'expo-router'
 import { useSQLiteContext } from 'expo-sqlite'
 import { useEffect, useMemo, useState } from 'react'
 import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import Svg, { Path } from 'react-native-svg'
+import Svg, { Circle, Path } from 'react-native-svg'
 
 import { DatePicker, shortDay } from '@/components/date-picker'
 import { CatBadge, ScribbleTabs, T } from '@/components/ui'
@@ -17,6 +18,7 @@ import { icons, type IconName } from '@/lib/art'
 import { confirm } from '@/lib/confirm'
 import { toDay } from '@/lib/dates'
 import { centsToInput, evalCents, pressKey } from '@/lib/money'
+import { deleteReceipt, pickPhoto, receiptPath, uploadReceipt, useReceiptUrls } from '@/lib/receipts'
 import { useSession } from '@/lib/session'
 import { border, colors, fonts, radius } from '@/theme'
 
@@ -42,6 +44,14 @@ export default function EntrySheet() {
   const [hint, setHint] = useState<string | null>(null)
   const [loaded, setLoaded] = useState(!editing)
   const [ownCategory, setOwnCategory] = useState<Category | null>(null) // the edited entry's category, even if hidden
+  // Receipt photo: uploaded as soon as it's picked, to a path named after the entry.
+  const [entryId] = useState(() => id ?? randomUUID())
+  const [receipt, setReceipt] = useState<string | null>(null)
+  const [savedReceipt, setSavedReceipt] = useState<string | null>(null) // what the entry had when opened
+  const [photo, setPhoto] = useState<string | null>(null) // local preview of a new photo
+  const [uploading, setUploading] = useState(false)
+  const [photoMenu, setPhotoMenu] = useState(false)
+  const receiptUrl = useReceiptUrls(receipt && !photo ? [receipt] : [])[receipt ?? '']
 
   const visible = useLiveQuery(`cats:${type}`, ['categories'], (d) => listCategories(d, type)).data ?? []
   const categories =
@@ -60,6 +70,8 @@ export default function EntrySheet() {
       setExpr(centsToInput(e.amount_cents))
       setNote(e.note)
       setDate(new Date(e.occurred_at))
+      setReceipt(e.receipt_path)
+      setSavedReceipt(e.receipt_path)
       getCategory(db, e.category_id).then((c) => {
         setOwnCategory(c)
         setLoaded(true)
@@ -93,16 +105,38 @@ export default function EntrySheet() {
     if (amountCents <= 0) return setHint('Type an amount first')
     if (!selected) return setHint('Pick a category')
     if (!userId) return setHint('Still signing in… try again in a moment')
-    const input = { type, categoryId: selected.id, accountId, amountCents, note, occurredAt: date.toISOString() }
+    if (uploading) return setHint('The receipt is still uploading…')
+    const input = { type, categoryId: selected.id, accountId, amountCents, note, occurredAt: date.toISOString(), receiptPath: receipt }
     try {
       if (id) await updateEntry(db, id, input)
-      else await createEntry(db, userId, input)
+      else await createEntry(db, userId, input, entryId)
+      if (savedReceipt && !receipt) deleteReceipt(savedReceipt)
       router.back()
       // A new pup is on its way: go and meet it in the yard.
       const welcomed = await getWelcomed(db, toDay(new Date()))
       if ((await todaysVisits(db)).some((v) => !welcomed.includes(v.category_id))) router.navigate('/')
     } catch (e) {
       setHint(String((e as Error).message))
+    }
+  }
+
+  const attach = async (source: 'camera' | 'library') => {
+    setPhotoMenu(false)
+    setHint(null)
+    if (!userId) return setHint('Still signing in… try again in a moment')
+    try {
+      const picked = await pickPhoto(source)
+      if (!picked) return
+      setPhoto(picked.uri)
+      setUploading(true)
+      const path = receiptPath(userId, entryId)
+      await uploadReceipt(path, picked)
+      setReceipt(path)
+    } catch (e) {
+      setPhoto(null)
+      setHint((e as Error).message)
+    } finally {
+      setUploading(false)
     }
   }
 
@@ -118,6 +152,7 @@ export default function EntrySheet() {
     if (!id) return
     if (await confirm('Delete this entry?', 'It will be removed from all your devices.')) {
       await deleteEntry(db, id)
+      if (savedReceipt) deleteReceipt(savedReceipt)
       router.back()
     }
   }
@@ -235,6 +270,33 @@ export default function EntrySheet() {
           </View>
         )}
 
+        {photoMenu && (
+          <View style={[styles.accountPop, { left: 66 }]}>
+            <MenuRow label="Take photo" onPress={() => attach('camera')} />
+            <MenuRow label="Choose from Photos" onPress={() => attach('library')} />
+            {receipt && (
+              <>
+                <MenuRow
+                  label="View receipt"
+                  onPress={() => {
+                    setPhotoMenu(false)
+                    router.push({ pathname: '/receipt', params: { path: receipt } })
+                  }}
+                />
+                <MenuRow
+                  label="Remove receipt"
+                  danger
+                  onPress={() => {
+                    setPhotoMenu(false)
+                    setReceipt(null)
+                    setPhoto(null)
+                  }}
+                />
+              </>
+            )}
+          </View>
+        )}
+
         {hint && (
           <T variant="small" style={styles.hint}>
             {hint}
@@ -244,11 +306,41 @@ export default function EntrySheet() {
         <View style={styles.entryRow}>
           <Pressable
             style={styles.acctChip}
-            onPress={() => setShowAccounts((s) => !s)}
+            onPress={() => {
+              setPhotoMenu(false)
+              setShowAccounts((s) => !s)
+            }}
             accessibilityRole="button"
             accessibilityLabel={`Account: ${account?.name ?? 'none'}`}
           >
             <Image source={icons[(account?.icon as IconName) ?? 'salary'] ?? icons.salary} style={{ width: 30, height: 30 }} />
+          </Pressable>
+          <Pressable
+            style={styles.acctChip}
+            onPress={() => {
+              setShowAccounts(false)
+              setPhotoMenu((m) => !m)
+            }}
+            accessibilityRole="button"
+            accessibilityLabel={receipt || photo ? 'Receipt photo' : 'Add a receipt photo'}
+          >
+            {photo || receiptUrl ? (
+              <Image source={{ uri: photo ?? receiptUrl }} style={styles.thumb} contentFit="cover" />
+            ) : receipt ? (
+              <Image source={icons.receipt} style={{ width: 30, height: 30 }} />
+            ) : (
+              <Svg viewBox="0 0 24 24" width={26} height={26}>
+                <Path
+                  d="M4 8.5A2.5 2.5 0 0 1 6.5 6h1.3l1.4-2h5.6l1.4 2h1.3A2.5 2.5 0 0 1 20 8.5v8a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 16.5v-8Z"
+                  fill="none"
+                  stroke={colors.ink}
+                  strokeWidth={2}
+                  strokeLinejoin="round"
+                />
+                <Circle cx={12} cy={12.5} r={3.4} fill="none" stroke={colors.ink} strokeWidth={2} />
+              </Svg>
+            )}
+            {uploading && <ActivityIndicator style={styles.uploading} color={colors.ink} />}
           </Pressable>
           <View style={styles.field}>
             <TextInput
@@ -307,6 +399,16 @@ export default function EntrySheet() {
   )
 }
 
+function MenuRow({ label, onPress, danger }: { label: string; onPress: () => void; danger?: boolean }) {
+  return (
+    <Pressable style={({ pressed }) => [styles.popRow, pressed && { backgroundColor: colors.butter }]} onPress={onPress} accessibilityRole="button">
+      <T variant="bodyBold" style={danger && { color: colors.neg }}>
+        {label}
+      </T>
+    </Pressable>
+  )
+}
+
 const styles = StyleSheet.create({
   sheet: { flex: 1, backgroundColor: colors.paper },
   head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 18, marginBottom: 10 },
@@ -346,6 +448,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  thumb: { width: 42, height: 42, borderRadius: 10 },
+  uploading: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(255,255,255,0.6)', borderRadius: 12 },
   field: {
     flex: 1,
     flexDirection: 'row',

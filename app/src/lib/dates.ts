@@ -63,3 +63,18 @@ export const firstOnOrAfter = (freq: Frequency, start: string, day: string) =>
   day <= start ? start : occurrence(freq, start, occurrenceIndex(freq, start, day)) === day ? day : nextOccurrence(freq, start, day)
 
 export const FREQUENCY_LABEL: Record<Frequency, string> = { weekly: 'Every week', monthly: 'Every month', yearly: 'Every year' }
+
+// ---------------------------------------------------------------- reminders
+
+export type Reminder = { on: boolean; minutes: number } // minutes after midnight
+
+/** The next week's reminders, skipping today if it already counts. */
+export function reminderTimes(reminder: Reminder, countedToday: boolean, now = new Date()) {
+  if (!reminder.on) return []
+  const times: Date[] = []
+  for (let i = 0; i < 7; i++) {
+    const at = new Date(now.getFullYear(), now.getMonth(), now.getDate() + i, 0, reminder.minutes)
+    if (at > now && !(i === 0 && countedToday)) times.push(at)
+  }
+  return times
+}

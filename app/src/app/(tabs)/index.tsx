@@ -16,6 +16,7 @@ import { YardPup } from '@/components/yard-pup'
 import { useLiveQuery } from '@/db/use-live-query'
 import { listBudgetsForMonth } from '@/db/money'
 import { getWelcomed, markWelcomed, todaysVisits } from '@/db/visits'
+import { askOnce } from '@/lib/reminders'
 import { backdrops, icons, pups, stickers, type IconName } from '@/lib/art'
 import { budgetMood, moneyLines as talkAbout } from '@/lib/budget-talk'
 import { formatCents } from '@/lib/money'
@@ -103,6 +104,7 @@ export default function Home() {
     setWelcomed(await getWelcomed(db, day))
     flash(`${arriving.dog.name} joined the yard! 🦴 +5`)
     yard.claimVisits()
+    askOnce(db) // a gentle reminder offer, now that they've met a pup
   }
 
   const [switching, setSwitching] = useState<PupStyle | null>(null)

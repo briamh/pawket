@@ -11,6 +11,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler'
 
 import { migrate } from '@/db/schema'
 import { SyncProvider } from '@/db/sync'
+import { useReminders } from '@/lib/reminders'
 import { SessionProvider, useSession } from '@/lib/session'
 import { YardProvider } from '@/lib/yard'
 import { colors } from '@/theme'
@@ -42,6 +43,7 @@ export default function RootLayout() {
         <SessionProvider>
           <SyncForSession>
             <YardProvider>
+            <Reminders />
             <StatusBar style="dark" />
             <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.paper } }}>
               <Stack.Screen name="(tabs)" />
@@ -61,6 +63,7 @@ export default function RootLayout() {
               <Stack.Screen name="shop" options={{ presentation: 'modal' }} />
               <Stack.Screen name="dogex" options={{ presentation: 'modal' }} />
               <Stack.Screen name="checkin" options={{ presentation: 'modal' }} />
+              <Stack.Screen name="receipt" options={{ presentation: 'fullScreenModal' }} />
             </Stack>
             </YardProvider>
           </SyncForSession>
@@ -68,6 +71,12 @@ export default function RootLayout() {
       </SQLiteProvider>
     </GestureHandlerRootView>
   )
+}
+
+/** Keeps the week's gentle reminders scheduled. */
+function Reminders() {
+  useReminders()
+  return null
 }
 
 /** Syncs the phone's ledger for whoever is signed in. */
