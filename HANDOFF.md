@@ -224,6 +224,7 @@ Build **Pawket**, an English personal-budgeting app for **iPhone and Android**, 
   - Prices in `lib/pups.ts` ↔ `public.shop_items` (treat 15, sitter 60)
 - To test SQL functions, run them inside a `do $$ … raise exception … $$` block: it rolls back, and the results come back in the error message. Scratch guest: `effe0d4d…`.
 - Simulator has no camera: test receipts with "Choose from Photos". `xcrun simctl addmedia <UDID> file.jpg` adds a photo.
+- **After adding a config plugin or changing `app.json` native settings, run `npx expo prebuild --platform ios` before `expo run:ios`.** `ios/` already exists, so `run:ios` alone does not re-apply plugins. Missing this left out the camera permission text in step 5, and "Take photo" crashed the app (iOS kills apps that use the camera without `NSCameraUsageDescription`).
 - Dev-build gotcha: launching the app *and* opening the dev-client URL at once can crash it ("app context has been lost"). Open the URL alone with the app closed.
 - If `expo run:ios` fails at `pod install` after Expo patch updates, run `pod update ExpoModulesWorklets ExpoModulesCore --no-repo-update` in `app/ios`, then build again.
 - The simulator guest (`6cc25b55…`) has a 7-day streak, Golden unlocked, and a $100 budget (pups "worried").
