@@ -6,6 +6,7 @@ import { Pressable, StyleSheet, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import Svg, { Path } from 'react-native-svg'
 
+import { Bouncy } from '@/components/bouncy'
 import { T } from '@/components/ui'
 import { icons, type IconName } from '@/lib/art'
 import { border, colors, fonts } from '@/theme'
@@ -34,16 +35,11 @@ export const TabBarShell = forwardRef<View, TabListProps>(function TabBarShell({
 export function AddButton() {
   return (
     <View style={styles.slot}>
-      <Pressable
-        onPress={() => router.push('/add')}
-        accessibilityRole="button"
-        accessibilityLabel="Add an entry"
-        style={({ pressed }) => [styles.add, pressed && { transform: [{ scale: 0.92 }] }]}
-      >
+      <Bouncy onPress={() => router.push('/add')} accessibilityRole="button" accessibilityLabel="Add an entry" style={styles.add} squish={0.88}>
         <Svg viewBox="0 0 24 24" width={30} height={30}>
           <Path d="M12 4.5v15M4.5 12h15" stroke={colors.ink} strokeWidth={3} strokeLinecap="round" />
         </Svg>
-      </Pressable>
+      </Bouncy>
     </View>
   )
 }

@@ -1,7 +1,8 @@
 import { Image } from 'expo-image'
 import { router } from 'expo-router'
-import type { ReactNode } from 'react'
+import { useEffect, useRef, type ReactNode } from 'react'
 import { Pressable, StyleSheet, Text, View, type StyleProp, type TextProps, type ViewStyle } from 'react-native'
+import Animated, { useAnimatedStyle, useSharedValue, withSequence, withSpring, withTiming } from 'react-native-reanimated'
 import Svg, { Path } from 'react-native-svg'
 
 import { icons, stickers, type DogId, type IconName } from '@/lib/art'
@@ -51,15 +52,24 @@ export function CatBadge({ icon, tint, size = 44 }: { icon: string; tint: string
   )
 }
 
-/** A HUD counter: Biscuits by default, or another icon (treats). */
+/** A HUD counter: Biscuits by default, or another icon (treats). Pops when the number changes. */
 export function BiscuitPill({ value, icon = icons.biscuit }: { value: number | null; icon?: number }) {
+  const pop = useSharedValue(1)
+  const last = useRef(value)
+  useEffect(() => {
+    if (value != null && last.current != null && value !== last.current) {
+      pop.value = withSequence(withTiming(1.22, { duration: 110 }), withSpring(1, { damping: 6, stiffness: 260 }))
+    }
+    last.current = value
+  }, [value, pop])
+  const popStyle = useAnimatedStyle(() => ({ transform: [{ scale: pop.value }] }))
   return (
-    <View style={[styles.pill, shadow]}>
+    <Animated.View style={[styles.pill, shadow, popStyle]}>
       <Image source={icon} style={styles.pillIcon} contentFit="contain" />
       <T variant="title" style={{ fontSize: 16 }}>
         {value ?? '…'}
       </T>
-    </View>
+    </Animated.View>
   )
 }
 

@@ -5,6 +5,8 @@
 export const icons = {
   beauty: require('@/assets/art/icons/beauty.webp'),
   biscuit: require('@/assets/art/icons/biscuit.webp'),
+  biscuit_chest: require('@/assets/art/icons/biscuit_chest.webp'),
+  biscuit_sack: require('@/assets/art/icons/biscuit_sack.webp'),
   bonus: require('@/assets/art/icons/bonus.webp'),
   calendar: require('@/assets/art/icons/calendar.webp'),
   clothing: require('@/assets/art/icons/clothing.webp'),
@@ -39,6 +41,9 @@ export const icons = {
   transport: require('@/assets/art/icons/transport.webp'),
   travel: require('@/assets/art/icons/travel.webp'),
   treat: require('@/assets/art/icons/treat.webp'),
+  treat_bag: require('@/assets/art/icons/treat_bag.webp'),
+  treat_basket: require('@/assets/art/icons/treat_basket.webp'),
+  treat_jar: require('@/assets/art/icons/treat_jar.webp'),
 } as const
 
 export type IconName = keyof typeof icons

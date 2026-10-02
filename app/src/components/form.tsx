@@ -2,6 +2,7 @@ import { Image } from 'expo-image'
 import type { ReactNode } from 'react'
 import { Pressable, ScrollView, StyleSheet, TextInput, View, type TextInputProps } from 'react-native'
 
+import { Bouncy } from '@/components/bouncy'
 import { CatBadge, T } from '@/components/ui'
 import type { Account, Category } from '@/db/types'
 import { icons, type IconName } from '@/lib/art'
@@ -152,25 +153,20 @@ export function AccountChips({ accounts, value, onChange, exclude }: { accounts:
 /** Big pink primary button. */
 export function PrimaryButton({ label, onPress, disabled }: { label: string; onPress: () => void; disabled?: boolean }) {
   return (
-    <Pressable
-      onPress={onPress}
-      disabled={disabled}
-      accessibilityRole="button"
-      style={({ pressed }) => [styles.primary, disabled && { opacity: 0.5 }, pressed && { transform: [{ translateY: 2 }] }]}
-    >
+    <Bouncy onPress={onPress} disabled={disabled} accessibilityRole="button" style={[styles.primary, disabled && { opacity: 0.5 }]}>
       <T style={styles.primaryText}>{label}</T>
-    </Pressable>
+    </Bouncy>
   )
 }
 
 /** Dashed "add something" button. */
 export function DashedButton({ label, onPress }: { label: string; onPress: () => void }) {
   return (
-    <Pressable onPress={onPress} accessibilityRole="button" style={({ pressed }) => [styles.dashed, pressed && { opacity: 0.6 }]}>
+    <Bouncy onPress={onPress} accessibilityRole="button" style={styles.dashed}>
       <T variant="bodyBold" style={{ color: colors.inkSoft }}>
         {label}
       </T>
-    </Pressable>
+    </Bouncy>
   )
 }
 

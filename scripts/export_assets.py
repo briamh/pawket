@@ -100,15 +100,18 @@ def cut_out_sky(scene, tolerance=34):
     return out
 
 
-def cut_background(im, tolerance=30):
+def cut_background(im, tolerance=30, holes=()):
     """Flat background (the corner colour) -> transparent. Only background
     connected to the border goes, so white fur inside a drawing stays solid;
-    edges fade over a few pixels."""
+    edges fade over a few pixels. `holes` are (x, y) fractions inside enclosed
+    background gaps (like a basket handle) that should go too."""
     rgb = im.convert("RGB")
     bg = np.array(rgb.getpixel((2, 2)), dtype=np.int16)
     near = (np.abs(np.asarray(rgb, dtype=np.int16) - bg).max(axis=2) < tolerance).astype(np.uint8) * 255
     mask = Image.fromarray(near, "L").copy()  # fromarray is read-only; floodfill needs to write
     ImageDraw.floodfill(mask, (0, 0), 128)  # mark the outside
+    for fx, fy in holes:
+        ImageDraw.floodfill(mask, (round(fx * im.width), round(fy * im.height)), 128)
     outside = mask.point(lambda v: 255 if v == 128 else 0)
     alpha = ImageChops.invert(outside).filter(ImageFilter.GaussianBlur(1.2))
     out = rgb.convert("RGBA")
@@ -117,7 +120,11 @@ def cut_background(im, tolerance=30):
 
 
 # Icons drawn after the first icon sheets: (sheet, [(quadrant, name)]), quadrants in a 2x2 grid.
-ICON_SHEETS = [("sheet_streak_treats.png", [((1, 0), "streak"), ((0, 1), "treat")])]
+ICON_SHEETS = [
+    ("sheet_streak_treats.png", [((1, 0), "streak"), ((0, 1), "treat"), ((0, 0), "treat_jar")]),
+    # Shop packs
+    ("sheet_shop.png", [((0, 0), "treat_bag"), ((1, 0), "treat_basket", [(0.49, 0.36)]), ((0, 1), "biscuit_sack"), ((1, 1), "biscuit_chest")]),
+]
 
 
 def save(im, path, max_size=None, quality=88):
@@ -147,9 +154,9 @@ def main():
     for sheet, picks in ICON_SHEETS:
         im = Image.open(ART / "icons" / sheet)
         half = im.width // 2
-        for (col, row), name in picks:
+        for (col, row), name, *holes in picks:
             quad = im.crop((col * half, row * half, (col + 1) * half, (row + 1) * half))
-            save(cut_background(quad), OUT / "icons" / f"{name}.webp", (256, 256))
+            save(cut_background(quad, holes=holes[0] if holes else ()), OUT / "icons" / f"{name}.webp", (256, 256))
 
     print("backdrops")
     for src in sorted((ART / "backdrops").glob("*.png")):
