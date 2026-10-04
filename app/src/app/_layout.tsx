@@ -64,6 +64,7 @@ export default function RootLayout() {
               <Stack.Screen name="dogex" options={{ presentation: 'modal' }} />
               <Stack.Screen name="checkin" options={{ presentation: 'modal' }} />
               <Stack.Screen name="receipt" options={{ presentation: 'fullScreenModal' }} />
+              <Stack.Screen name="report" options={{ presentation: 'modal' }} />
             </Stack>
             </YardProvider>
           </SyncForSession>

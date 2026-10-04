@@ -89,12 +89,31 @@ export default function Home() {
   }
 
   const [welcomed, setWelcomed] = useState<string[] | null>(null)
+
   useEffect(() => {
     getWelcomed(db, day).then(setWelcomed)
   }, [db, day])
   const [justWelcomed, setJustWelcomed] = useState<string[]>([]) // these pups get an entrance
   const arriving = welcomed && visitors.find((v) => !welcomed.includes(v.category_id))
   const inYard = visitors.filter((v) => welcomed?.includes(v.category_id))
+
+  // Once a month, after any welcome or celebration: last month's report card (if anything was logged).
+  const quiet = welcomed !== null && !arriving && !yard.reward && !yard.newUnlocks[0]
+  useEffect(() => {
+    if (!quiet) return
+    const last = new Date(now.getFullYear(), now.getMonth() - 1, 1)
+    const ym = `${last.getFullYear()}-${String(last.getMonth() + 1).padStart(2, '0')}`
+    ;(async () => {
+      if (await db.getFirstAsync("select 1 from meta where key = 'report:' || ?", ym)) return
+      const any = await db.getFirstAsync(
+        'select 1 from entries where deleted_at is null and occurred_at >= ? and occurred_at < ? limit 1',
+        last.toISOString(),
+        new Date(now.getFullYear(), now.getMonth(), 1).toISOString(),
+      )
+      await db.runAsync("insert or replace into meta (key, value) values ('report:' || ?, '1')", ym)
+      if (any) router.push({ pathname: '/report', params: { ym } })
+    })()
+  }, [quiet]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const [selected, setSelected] = useState<string | null>(null) // the pup whose card is open
   const [fedAt, setFedAt] = useState<Partial<Record<string, number>>>({})

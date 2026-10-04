@@ -4,7 +4,7 @@ import { useMemo, useState } from 'react'
 import { Pressable, StyleSheet, View } from 'react-native'
 import Svg, { Path } from 'react-native-svg'
 
-import { Segmented } from '@/components/form'
+import { DashedButton, Segmented } from '@/components/form'
 import { LedgerAccounts } from '@/components/ledger-accounts'
 import { LedgerStats } from '@/components/ledger-stats'
 import { Page } from '@/components/page'
@@ -100,6 +100,12 @@ export default function Ledger() {
       {tab === 'records' && (
         <>
           <MonthSummary list={list} year={ym.y} month={ym.m} />
+          {!isCurrent && list.length > 0 && (
+            <DashedButton
+              label={`See ${MONTHS[ym.m]}’s report card`}
+              onPress={() => router.push({ pathname: '/report', params: { ym: `${ym.y}-${String(ym.m + 1).padStart(2, '0')}` } })}
+            />
+          )}
 
           <T variant="title" style={styles.section}>
             Records
