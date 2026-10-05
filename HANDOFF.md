@@ -1,4 +1,4 @@
-# Pawket — context handoff (as of 2026-09-30, after habit-loop step 6)
+# Pawket — context handoff (as of 2026-10-04, tag `v4`, after the shop and the month-end report card)
 
 Paste this into a new chat to continue. The project lives at `/Users/brianhuang/VibeCode-App-1` (a git repo).
 
@@ -16,6 +16,10 @@ Build **Pawket**, an English personal-budgeting app for **iPhone and Android**, 
   - They're new to git, so explain git steps plainly.
   - They sign in to GitHub and external services themselves; never enter their credentials.
   - Their speech-to-text writes "Higgsfield" as "Hexfill".
+  - They work in **ponytail** mode (shortest working solution, minimal prose) and approve each step with "go".
+  - **Phones first:** build and verify new features in the iOS simulator. Web only has to keep loading (guard native-only APIs with `Platform.OS`).
+  - **Only update this file when they ask** (their instruction on 2026-09-30).
+  - When they say "save this version", they mean: commit, push, and tag the next `vN` (lowercase, like `v2`, `v3`, `v4`).
 
 ## 2. Key decisions (and why)
 
@@ -50,12 +54,16 @@ Build **Pawket**, an English personal-budgeting app for **iPhone and Android**, 
 | The new breeds are **sticker-only**: `drawStyle()` draws them as stickers in Animated mode | Animated sprite sheets aren't made yet. |
 | The yard chip shows **money left** ("$15.82 left" / "$X over budget") | "Budget 84%" confused the user. It now matches the Ledger. |
 | The user works in **ponytail** mode (shortest working solution, minimal prose) and approves each step with "go" | User preference. |
+| **Sign-in is UI-only for now** (`SIGN_IN_LIVE = false` in `components/account-card.tsx`); everyone stays a guest | The user chose to skip the Supabase email/Google setup until later. The real flows are already written in `lib/auth.ts`. |
+| **Shop packs are UI-only**: real-money treat/Biscuit packs show placeholder prices and a "coming soon" card | The user asked for the UI first; purchases come later (RevenueCat or an Edge Function that checks receipts before crediting). |
+| **Report card grade** = budget (×2) + days logged, A–D, never F; with no budget, logging alone | Gentle, Duolingo-style. Saving money does not count toward the grade (the user may want to change that). |
+| The yard ignores touches while another tab is open | On iOS the yard stays mounted under other tabs (iOS 27 fix), and its pups' gestures were stealing taps meant for those tabs. |
 
 ## 3. Current state
 
 ### Done (committed and pushed)
 
-**Web mockup** (`mockup/`, Vite + React; tag **`v2`** = commit 23bd231, also on `origin/main`):
+**Web mockup** (`mockup/`, Vite + React; tag **`v2`** = commit 23bd231, also on `origin/main`). Reference only now; not developed further.
 - Home yard: a wide scrollable garden with sun, clouds and parallax.
 - Dogs in sticker and animated modes, with a sticker/animated toggle, a switch loader and a launch splash.
 - Pup Closet with outfits, and the Yard Shop (backdrops garden / beach 150 / sakura 300 / snow 450).
@@ -63,7 +71,7 @@ Build **Pawket**, an English personal-budgeting app for **iPhone and Android**, 
 - Receipt photos on entries (commit c31d54d, branch `feature/dog-styles-wardrobe`).
 - Seven dogs: Mochi (samoyed), Bean (pug), Biscuit (shiba), Waffles (corgi), Pudding (pomeranian), Noodle (dachshund) and Sesame (husky, Rare). Five are still locked: Golden, Frenchie, Beagle, Poodle and Bernese.
 
-**Real app** (`app/`, branch **`phase-1-app-foundation`**, latest commit **627962c**):
+**Real app** (`app/`, branch **`phase-1-app-foundation`**; tags **`v3`** = 6812ba5 (habit loop 1–5 + yard polish) and **`v4`** = this handoff's commit):
 - **Phase 1** (968596f, de78dad):
   - Expo SDK 57 app shell: Expo Router tabs with a custom paper tab bar (Ledger · Bills · + · Savings · Me). The yard is the home route.
   - Theme, Fredoka/Nunito/Gaegu fonts and doodle art.
@@ -120,7 +128,6 @@ Build **Pawket**, an English personal-budgeting app for **iPhone and Android**, 
     - **glum** when over (pups sit and nap, "…", and only perk up when tapped).
   - The visits chip shows what's left of the overall budget ("$15.82 left", or "$X over budget"), the same figure as the Ledger, in the mood colour.
   - Tapped pups talk about the real numbers ("Coffee budget: $12.00 left (30%)"): always when it's tight, otherwise half the time. With no budget set they suggest making one.
-  - The habit-loop plan is done (steps 1–6). Still open from the design: month-end report card, savings-step cheer. Also still open: animated sheets for the 5 new breeds, special treats that attract a breed, Lv3 signature outfits.
 - **Habit loop step 5: Reminders + receipt photos** (2026-09-29). **Phones only**: the user said web doesn't need these, so both are hidden or skipped on web.
   - New native modules: `expo-notifications`, `expo-image-picker`, `expo-image-manipulator` (plugins and permission text in `app.json`).
   - Reminders (`lib/reminders.ts`, run by `useReminders()` in `_layout.tsx`): local notifications only. On open, on resume, when today counts, or when the setting changes, the app cancels everything and schedules the next 7 days at the chosen time (`reminderTimes` in `lib/dates.ts`, tested), skipping today once it counts. So they stop after 7 days without opening the app.
@@ -136,7 +143,7 @@ Build **Pawket**, an English personal-budgeting app for **iPhone and Android**, 
   - Tap the visits/budget chip above + to fade it into a small paw bubble at bottom-left (tinted when the budget is tight or over); tap the bubble to bring it back. Saved per device in `meta` (`yard:chip`).
   - Check-in celebration (`components/day-reward.tsx`, replaces the old `RewardModal`): flame pops and wiggles over turning doodle sun rays, treats/biscuits/paws burst out, the streak number ticks up, a paw stamp thumps onto today's box (`StreakWeek`'s `stamp` slot), reward pills pop in, and "Woof!" flies them up to the wallet pills. Skipped when the phone's Reduce Motion is on.
   - To preview it, temporarily render `<DayRewardModal reward={{ streak: 7, slot: 7, treats: 3, biscuits: 50, sitter: true }} … />` in the yard.
-- **Habit loop step 6: Sign-in** (2026-09-30), in the Me tab (`components/account-card.tsx`, `lib/auth.ts`).
+- **Habit loop step 6: Sign-in** (2026-09-30), in the Me tab (`components/account-card.tsx`, `lib/auth.ts`). **Switched off** (485c400): `SIGN_IN_LIVE = false`, so Me shows Continue with Apple / Google / email buttons that only say "Coming soon!" and nothing is sent. Flip the flag once the dashboard settings below are on. The notes below describe the flows behind the flag.
   - Guest card with two modes: **Save this guest** (links email or Google to the guest, so the user id and all data stay) and **I have an account** (switches this phone to an existing account after a "Switch to your account?" warning; the sync engine clears the guest's local copy and pulls the account's data).
   - Email uses a 6-digit code: `updateUser({ email })` + `verifyOtp(type 'email_change')` to save; `signInWithOtp({ shouldCreateUser: false })` + `verifyOtp(type 'email')` to sign in.
   - Google uses `linkIdentity` / `signInWithOAuth` in a secure browser (`openAuthSessionAsync`) returning to `pawket://auth-callback` (`app/auth-callback.tsx` redirects to Me). The Google button only shows once Google is switched on in Supabase (read from the public `/auth/v1/settings`).
@@ -144,20 +151,29 @@ Build **Pawket**, an English personal-budgeting app for **iPhone and Android**, 
   - Supabase errors are translated to plain words (`friendly()` in `lib/auth.ts`).
   - **Sign in with Apple is not built in**: its capability can't be built without a paid Apple Developer team ("No code signing certificates"). Add it back later with `npx expo install expo-apple-authentication`, `ios.usesAppleSignIn: true`, and `linkIdentity/signInWithIdToken({ provider: 'apple', token, nonce })` (Apple gets the SHA-256 of the nonce). Apple requires it on the App Store if Google sign-in is offered.
   - **Waiting on dashboard settings** (the app works as soon as these are on; see "Supabase auth settings to switch on" below).
-- **Verified** in the iPhone 18 Pro simulator (step 5: permission prompt, 6 reminders at 8 PM rescheduled without duplicates, receipt upload / thumbnail / viewer / remove). Earlier steps also on web. Checks pass: `tsc`, `expo lint`, `jest` (24 tests: money math, schedule dates, reminder times, pup shuffle, budget talk). `expo-doctor` 21/21 after the 2026-09-29 Expo patch updates.
+- **Yard tap fix** (485c400): `app/(tabs)/index.tsx` tracks focus (`useFocusEffect`) and sets `pointerEvents="none"` plus `active={false}` on `YardPup` gestures while another tab is open.
+- **Shop: Treats + Yard tabs** (739f131, `app/shop.tsx`; open a tab with `/shop?tab=yard`):
+  - **Spend Biscuits** (real, server-side through `buy_item`): a treat for 15, a dog sitter for 60 (shows "Full" at 2/2). Buys instantly, with a floating "+1" and the counters popping; short on Biscuits → the row shakes and says how many more are needed.
+  - **Treat & Biscuit packs** (UI only, `PACKS` in `shop.tsx`): Treat Bag 10/$0.99, Treat Jar 30/$2.49 "Popular", Treat Basket 80/$4.99 "Best value", Biscuit Sack 500/$1.99, Biscuit Chest 1,500/$4.99 "Best value". Tapping opens a "coming soon" card.
+  - New Higgsfield art: `art/icons/sheet_shop.png` (bag, basket, sack, chest) plus the unused jar from `sheet_streak_treats.png`. `cut_background` takes `holes` to clear enclosed gaps (the basket handle).
+  - `components/bouncy.tsx`: `Bouncy`, a Pressable that squishes and springs back. Used on shop buttons, `PrimaryButton`, `DashedButton`, the + button and the report card. `BiscuitPill` pops when its number changes.
+- **Month-end report card** (4a1912e, `app/report.tsx?ym=YYYY-MM`, grading in `lib/report-card.ts` with tests):
+  - Opens once per month on the first open after the month ends (meta key `report:YYYY-MM`), after any welcome/celebration, and only if that month has entries. Reopen any past month from the Ledger ("See September's report card"; hidden for the current month).
+  - Shows the pup of the month (`dogsForDay(user, 'YYYY-MM-01')[0]`), a stamped grade (A Top Dog! / B Good Pup! / C Getting there / D Fresh start) with a line from the pup, spent / came in / saved, budget left or over, category budgets kept, days logged, change vs last month, and the top 3 categories.
+- **Verified** in the iPhone 18 Pro simulator: reminders, receipts, the celebration, the coming-soon sign-in, the shop (a real treat purchase, the pack card, both tabs) and the report card (auto-opens once, reopens from the Ledger). Checks pass: `tsc`, `expo lint`, `jest` (28 tests: money math, schedule dates, reminder times, pup shuffle, budget talk, report grades), `expo-doctor` 21/21.
 
 ### In progress
 
-- Nothing half-built. `HANDOFF.md` itself is not committed yet.
+- Nothing half-built. Working tree clean after the `v4` commit.
 
 ### Still open (not built in the real app)
 
-- **Yard extras not ported yet:** pull-down daily receipt, sky parallax and drifting clouds, pan arrows/minimap, nearby pups reacting to a tap, +1 Biscuit for petting, +2 for income, edge auto-pan while carrying a pup. Closet/shop changes need a connection (they roll back offline).
+- **Yard extras not ported yet:** pull-down daily receipt, pan arrows/minimap, nearby pups reacting to a tap, +1 Biscuit for petting, +2 for income, edge auto-pan while carrying a pup. Closet/shop changes need a connection (they roll back offline).
+- **From the habit-loop design:** savings cheer (pups celebrate a ticked savings step or a reached goal); friendship rewards (Lv1 greeting line, Lv3 signature outfits that need art, Lv4 resident pups, Lv5 gold Dog-ex frame); special treats that attract a breed; animated sprite sheets for the 5 new breeds.
+- **Turn on what's UI-only:** sign-in (dashboard steps below, then `SIGN_IN_LIVE = true`; Apple needs a paid Apple Developer team) and real-money packs (RevenueCat or StoreKit/Play Billing plus a server-side credit).
 - **Receipts:** on-device receipt scanning (read the total from the photo).
-- **Real sign-in:** Apple / Google / email linked to the guest account. Turn on Supabase "leaked password protection" then.
 - **Later:**
-  - Daily check-in, streaks, gifts and achievements.
-  - Reminders, Face ID lock and CSV export/import.
+  - Face ID lock and CSV export/import.
   - Multiple books (the table exists, but there's no UI yet).
   - Currency choice.
   - Widgets.
@@ -169,7 +185,7 @@ Build **Pawket**, an English personal-budgeting app for **iPhone and Android**, 
 
 **Links and accounts**
 - GitHub: https://github.com/briamh/pawket (private).
-  - Branches: `main`, `feature/home-mockup`, `feature/dog-styles-wardrobe`, `phase-1-app-foundation`. Tag: `v2`.
+  - Branches: `main`, `feature/home-mockup`, `feature/dog-styles-wardrobe`, `phase-1-app-foundation` (all current work). Tags: `v2` (mockup), `v3`, `v4`.
 - Supabase project **`pawket`**:
   - ref `zavrojhyxlqpttfppuiz`, region us-east-1, free plan, org "briamh's Org" (id gknrxidboxlbsawfazgb).
   - URL: https://zavrojhyxlqpttfppuiz.supabase.co
@@ -183,14 +199,14 @@ Build **Pawket**, an English personal-budgeting app for **iPhone and Android**, 
   - `20260929180000_paw_streak.sql`
   - `20260929200000_friendship.sql`
   - `20260929220000_unlocks.sql`
-- Higgsfield: the user has **Plus** (~990 credits left), so art doesn't need rationing.
-  - New icons are drawn as a 2×2 sheet with `art/icons/sheet_ui.png` as the style reference; new pups with `art/dogs/samoyed.png` + `shiba.png` as references on a flat `#C9D6E3` background.
+- Higgsfield: the user has **Plus**, so art doesn't need rationing (one 2k nano_banana_2 sheet per batch of 4 icons).
+  - New icons are drawn as a 2×2 sheet with `art/icons/sheet_ui.png` or `sheet_streak_treats.png` as the style reference (upload with `media_upload`, PUT the bytes with curl, `media_confirm`, then pass the media id as the reference), on plain white, then listed in `ICON_SHEETS` in `scripts/export_assets.py`; new pups with `art/dogs/samoyed.png` + `shiba.png` as references on a flat `#C9D6E3` background.
   - Cut-outs go through `cut_background` in `scripts/export_assets.py`, then `python3 scripts/export_app_assets.py`.
 
 **Key app files** (`app/src/`)
 - `app/`: screens.
   - Tabs: `(tabs)/index|ledger|bills|savings|me`.
-  - Sheets: `add`, `categories`, `category`, `budgets`, `budget`, `recurring`, `recurring-rule`, `account`, `account-edit`, `transfer`, `savings-plan`, `plan`.
+  - Sheets: `add`, `categories`, `category`, `budgets`, `budget`, `recurring`, `recurring-rule`, `account`, `account-edit`, `transfer`, `savings-plan`, `plan`, `checkin`, `closet`, `shop`, `dogex`, `report`, `receipt` (full screen), `auth-callback` (redirect only). Every new sheet needs a `<Stack.Screen>` in `app/_layout.tsx`.
 - `db/`:
   - `schema.ts`: local migrations v1/v2 and the list of synced tables.
   - `sync.tsx`: push/pull engine plus `useSync`.
@@ -199,7 +215,8 @@ Build **Pawket**, an English personal-budgeting app for **iPhone and Android**, 
   - `use-live-query.ts`, `events.ts`.
 - `lib/`: `supabase.ts`, `session.tsx` (guest sign-in), `money.ts` (cents helpers), `dates.ts` (schedule math), `art.ts` (generated by `scripts/export_app_assets.py`: icons, stickers, `pups` poses, `artSize`), `database.types.ts`, `pups.ts` (dogs, items, backdrops, `dogsForDay`), `yard.tsx` (`YardProvider`/`useYard`: Biscuits, owned items, backdrop, outfits, pup style; cached in `meta`), `pup-anchors.json` + `pup-sprites.json` (outfit anchor points, copied from the mockup).
 - Yard: `app/(tabs)/index.tsx` (yard + visit welcome), `app/closet.tsx`, `app/shop.tsx`, `app/dogex.tsx`, `components/pup.tsx` (pup + outfit), `components/yard-pup.tsx` (behaviour, gestures, tricks), `components/weather.tsx`, `db/visits.ts` (today's visits, welcomed list).
-- `components/`: `ui.tsx`, `form.tsx`, `form-sheet.tsx`, `charts.tsx`, `date-picker.tsx`, `tab-bar.tsx`, `ledger-stats.tsx`, `ledger-accounts.tsx`.
+- `components/`: `ui.tsx`, `form.tsx`, `form-sheet.tsx`, `charts.tsx`, `date-picker.tsx`, `tab-bar.tsx`, `ledger-stats.tsx`, `ledger-accounts.tsx`, `bouncy.tsx`, `day-reward.tsx`, `streak-week.tsx`, `account-card.tsx`, `sky.tsx`.
+- Newer `lib/` files: `reminders.ts`, `receipts.ts`, `auth.ts`, `budget-talk.ts`, `report-card.ts`. Tests live in `lib/__tests__/`.
 - Config: `app/app.json` (includes `expo-build-properties` → `ios.enableSceneSupport: true`), `app/metro.config.js` (WASM + COOP/COEP headers), `app/eas.json`, `app/.env` (gitignored; `.env.example` is committed).
 
 **Running**
@@ -209,7 +226,7 @@ Build **Pawket**, an English personal-budgeting app for **iPhone and Android**, 
 - Simulator: iPhone 18 Pro, UDID `3D127E9F-0F5F-4609-8538-6FE9FC04257F`.
   - Reopen the app with `exp+pawket://expo-development-client/?url=http%3A%2F%2Flocalhost%3A8081`.
 - Checks: `npx tsc --noEmit && npx expo lint && npm test && npx expo-doctor`.
-- Test guests in Supabase: web user `57edfb9a…` and simulator user `6cc25b55…`, plus a couple of stray test guests. They hold test data such as Rent, Boba Tea, a 52-Week plan and Japan trip. They can be cleared.
+- Test guests in Supabase: the current web guest is `bc517211…` and the simulator guest is `6cc25b55…`, plus older stray test guests (`57edfb9a…` and others). They hold test data such as Rent, Boba Tea, a 52-Week plan and Japan trip. They can be cleared.
 
 **Gotchas**
 - iOS 27 SDK: needs the UIScene life cycle (the setting above).
@@ -235,7 +252,12 @@ Build **Pawket**, an English personal-budgeting app for **iPhone and Android**, 
 - **After adding a config plugin or changing `app.json` native settings, run `npx expo prebuild --platform ios` before `expo run:ios`.** `ios/` already exists, so `run:ios` alone does not re-apply plugins. Missing this left out the camera permission text in step 5, and "Take photo" crashed the app (iOS kills apps that use the camera without `NSCameraUsageDescription`).
 - Dev-build gotcha: launching the app *and* opening the dev-client URL at once can crash it ("app context has been lost"). Open the URL alone with the app closed.
 - If `expo run:ios` fails at `pod install` after Expo patch updates, run `pod update ExpoModulesWorklets ExpoModulesCore --no-repo-update` in `app/ios`, then build again.
-- The simulator guest (`6cc25b55…`) has a 7-day streak, Golden unlocked, and a $100 budget (pups "worried").
+- The simulator guest (`6cc25b55…`) on 2026-10-04: 10-day streak, Golden unlocked, 282 Biscuits, 9 treats, a $100 overall budget, $3,000 income and $111.18 spent in September (its report card is a D), notifications allowed, reminders at 8 PM.
+- **Simulator tap tool quirks** (the app is fine; this is the tool): the first tap after a launch or reload is often dropped; taps can queue and land seconds later (a late second tap on the open tab sends you back to the yard, by design); after a reload it may stop delivering taps entirely, which `detach` + `attach` fixes. Space taps out and re-screenshot. Deep links are reliable: `xcrun simctl openurl <UDID> "pawket://shop?tab=yard"`, `pawket://ledger`, `pawket://me`. A deep link on a cold start opens a sheet full screen, with its header under the status bar; from the yard it's a normal sheet.
+- If the simulator hangs on the Apple logo: `xcrun simctl shutdown <UDID> && xcrun simctl boot <UDID>`, then `detach`/`attach` the panel. `open -a Simulator` fails on this Mac; the panel works without it.
+- Typed routes: a new screen gives a TS error on `router.push('/new')` until the dev server regenerates `.expo/types/router.d.ts`. Routes are written there with backticks, so grep for `/new` without quotes.
+- React Compiler lint rejects `sharedValue.value = …` inside event handlers in components; use `sharedValue.set(…)`.
+- Sign in with Apple can't be built here: the capability needs a paid Apple Developer team ("No code signing certificates"). Merely installing `expo-apple-authentication` adds the capability (Expo applies its plugin automatically), so don't install it until there's a team.
 - Commits end with `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`. Never commit secrets.
 
 ### Supabase auth settings to switch on (the user does these in the dashboard)
@@ -249,9 +271,9 @@ Build **Pawket**, an English personal-budgeting app for **iPhone and Android**, 
 
 ## 5. Exact next steps
 
-1. `cd /Users/brianhuang/VibeCode-App-1 && git status && git log --oneline -1`. Expect a clean tree on `phase-1-app-foundation`.
-2. Start the dev server (`preview_start {name: "pawket-app-web"}`) and reopen the simulator app with the URL above to confirm it loads.
-3. Once the user has switched on the Supabase settings above, test email save/sign-in and Google on the simulator. Then offer the open items above and let the user pick.
-4. After each step: run the checks, verify in the iOS simulator (the user focuses on mobile now; web just has to keep loading), commit, push, and update this file.
+1. `cd /Users/brianhuang/VibeCode-App-1 && git status && git log --oneline -1`. Expect a clean tree on `phase-1-app-foundation` at tag `v4`.
+2. Start the dev server (`preview_start {name: "pawket-app-web"}`), wait for `http://localhost:8081/status` to say `packager-status:running`, then open the simulator app with the dev-client URL above (app closed first) and confirm the yard loads.
+3. Offer the user the open items and let them pick. Suggested order: savings cheer (small), friendship rewards, special treats, animated sheets for the 5 new breeds (Higgsfield art), then the yard extras. Wait for "go".
+4. After each step: run the checks, verify in the iOS simulator, commit and push. Update this file and tag a new version only when the user asks.
 
 Before using any Expo API, read `app/AGENTS.md` (it says to fetch the Expo v57 docs first).
