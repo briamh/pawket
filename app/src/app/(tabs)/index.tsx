@@ -3,10 +3,20 @@ import { router, useFocusEffect } from 'expo-router'
 import { useSQLiteContext } from 'expo-sqlite'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Modal, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native'
-import { ScrollView } from 'react-native-gesture-handler'
-import Animated, { FadeIn, FadeOut, useAnimatedScrollHandler, useSharedValue, ZoomIn } from 'react-native-reanimated'
+import { Gesture, GestureDetector, ScrollView, type GestureType } from 'react-native-gesture-handler'
+import Animated, {
+  FadeIn,
+  FadeOut,
+  useAnimatedScrollHandler,
+  useAnimatedStyle,
+  useSharedValue,
+  withSpring,
+  withTiming,
+  ZoomIn,
+} from 'react-native-reanimated'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
+import { DayReceipt } from '@/components/day-receipt'
 import { DayRewardModal } from '@/components/day-reward'
 import { drawStyle, Pup } from '@/components/pup'
 import { Sky, sunBox, useParallax } from '@/components/sky'
@@ -31,6 +41,10 @@ const ART_ASPECT = 2282 / 1704
 const Y_MIN = 0.62 // where pups' feet can be, as fractions of the screen height
 const Y_MAX = 0.8
 const YardScroll = Animated.createAnimatedComponent(ScrollView)
+const PULL_READY = 90 // pull the yard down this far for today's receipt
+const MINIMAP_W = 64
+
+const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v))
 
 const MOOD_COLOR = { happy: colors.pos, worried: colors.butterDeep, glum: colors.neg }
 
@@ -60,6 +74,22 @@ export default function Home() {
   })
   const parallax = useParallax(scrollX)
   const [sunSpins, setSunSpins] = useState(0)
+  const maxX = Math.max(0, worldW - width)
+
+  // Pan arrows and the minimap.
+  const look = (dir: number) => scroll.current?.scrollTo({ x: clamp(scrollX.get() + dir * width * 0.8, 0, maxX), animated: true })
+  const leftArrow = useAnimatedStyle(() => ({ opacity: withTiming(scrollX.value > 8 ? 1 : 0, { duration: 200 }) }))
+  const rightArrow = useAnimatedStyle(() => ({ opacity: withTiming(scrollX.value < maxX - 8 ? 1 : 0, { duration: 200 }) }))
+  const thumb = useAnimatedStyle(() => ({ left: (scrollX.value / worldW) * MINIMAP_W }))
+
+  // Carrying a pup to the screen edge pans the yard.
+  const panBy = (dx: number) => {
+    const from = scrollX.get()
+    const to = clamp(from + dx, 0, maxX)
+    scroll.current?.scrollTo({ x: to, animated: false })
+    scrollX.set(to)
+    return to - from
+  }
 
   // Today's visitors: the first three expense categories, each with its pup.
   const day = toDay(new Date())
@@ -116,15 +146,32 @@ export default function Home() {
   }, [quiet]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const [selected, setSelected] = useState<string | null>(null) // the pup whose card is open
+  const [poke, setPoke] = useState<{ dog: string; x: number; at: number } | null>(null)
+  const patted = useRef(new Set<string>())
   const [fedAt, setFedAt] = useState<Partial<Record<string, number>>>({})
   const selectedPup = inYard.find((v) => v.dog.id === selected)?.dog
+  // On iOS the yard stays mounted under the other tabs (see (tabs)/_layout), and its
+  // pup gestures would still catch taps there. Only take touches while it's the open tab.
+  const [focused, setFocused] = useState(true)
+  useFocusEffect(
+    useCallback(() => {
+      setFocused(true)
+      return () => setFocused(false)
+    }, []),
+  )
   const [toast, setToast] = useState<string | null>(null)
   const flash = useCallback((msg: string) => setToast(msg), [])
+  // Small rewards earned elsewhere (income logged) wait until the yard is open.
+  const { notice, clearNotice } = yard
+  const shown = toast ?? (focused ? notice : null)
   useEffect(() => {
-    if (!toast) return
-    const id = setTimeout(() => setToast(null), 2200)
+    if (!shown) return
+    const id = setTimeout(() => {
+      setToast(null)
+      if (shown === notice) clearNotice()
+    }, 2200)
     return () => clearTimeout(id)
-  }, [toast])
+  }, [shown]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const welcome = async () => {
     if (!arriving) return
@@ -162,62 +209,89 @@ export default function Home() {
     }
   }
 
+  // Tapping a pup: open its card, nearby pups notice, and the first pat each day pays 1 Biscuit.
+  const tapPup = (dogId: string, x: number) => {
+    setSelected(dogId)
+    setPoke({ dog: dogId, x, at: Date.now() })
+    const key = `${day}:${dogId}`
+    if (patted.current.has(key)) return
+    patted.current.add(key)
+    yard.pet(dogId).then((paid) => paid && flash(`${dogById(dogId).name} loved the pat! 🦴 +1`))
+  }
+
   const openCloset = useCallback((dogId: string) => router.push({ pathname: '/closet', params: { dog: dogId } }), [])
 
-  // On iOS the yard stays mounted under the other tabs (see (tabs)/_layout), and its
-  // pup gestures would still catch taps there. Only take touches while it's the open tab.
-  const [focused, setFocused] = useState(true)
-  useFocusEffect(
-    useCallback(() => {
-      setFocused(true)
-      return () => setFocused(false)
-    }, []),
-  )
+  // Pull the yard down for today's receipt.
+  const [receiptOpen, setReceiptOpen] = useState(false)
+  const pull = useSharedValue(0)
+  const pullRef = useRef<GestureType>(undefined)
+  // runs alongside the yard's scroll view, which would otherwise keep the touch
+  const pullDown = Gesture.Pan()
+    .withRef(pullRef) // eslint-disable-line react-hooks/refs -- gesture-handler only stores it
+    .enabled(focused)
+    .runOnJS(true)
+    .activeOffsetY(20)
+    .failOffsetX([-15, 15])
+    .onUpdate((e) => pull.set(clamp(e.translationY, 0, 140)))
+    .onEnd((e) => e.translationY > PULL_READY && setReceiptOpen(true))
+    .onFinalize(() => pull.set(withSpring(0, { damping: 18 })))
+  const pullShift = useAnimatedStyle(() => ({ transform: [{ translateY: pull.value * 0.35 }] }))
+  const pullHint = useAnimatedStyle(() => ({
+    opacity: Math.min(1, pull.value / 30),
+    backgroundColor: pull.value > PULL_READY ? colors.butter : colors.paper,
+  }))
 
   return (
     <View style={[styles.fill, { backgroundColor: backdrop.sky[0] }]} pointerEvents={focused ? 'auto' : 'none'}>
       <Sky colors={backdrop.sky} scrollX={scrollX} viewW={width} worldW={worldW} spins={sunSpins} />
 
-      <YardScroll
-        ref={scroll}
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        contentOffset={{ x: startX, y: 0 }}
-        scrollEventThrottle={16}
-        onScroll={onScroll}
-        onContentSizeChange={() => {
-          // web ignores contentOffset, so scroll to the start once laid out
-          if (placed.current) return
-          placed.current = true
-          scroll.current?.scrollTo({ x: startX, animated: false })
-        }}
-        style={StyleSheet.absoluteFill}
-      >
-        <View style={{ width: worldW, height }}>
-          <Image key={backdrop.id} source={backdrops[backdrop.art]} style={StyleSheet.absoluteFill} contentFit="cover" transition={250} />
-          {inYard.map((v, i) => (
-            <YardPup
-              key={`${v.dog.id}-${drawStyle(v.dog.id, yard.style)}`}
-              dog={v.dog}
-              style={drawStyle(v.dog.id, yard.style)}
-              outfit={yard.outfits[v.dog.id]}
-              slot={i}
-              worldW={worldW}
-              yMin={height * Y_MIN}
-              yMax={height * Y_MAX}
-              scrollX={scrollX}
-              viewW={width}
-              isNew={justWelcomed.includes(v.category_id)}
-              onOpenCloset={openCloset}
-              onTap={setSelected}
-              active={focused}
-              mood={mood}
-              moneyLines={moneyLines}
-              fedAt={fedAt[v.dog.id]}
-            />
-          ))}
-        </View>
-      </YardScroll>
+      <GestureDetector gesture={pullDown}>
+        <Animated.View style={[StyleSheet.absoluteFill, pullShift]}>
+          <YardScroll
+            ref={scroll}
+            simultaneousHandlers={pullRef}
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentOffset={{ x: startX, y: 0 }}
+            scrollEventThrottle={16}
+            onScroll={onScroll}
+            onContentSizeChange={() => {
+              // web ignores contentOffset, so scroll to the start once laid out
+              if (placed.current) return
+              placed.current = true
+              scroll.current?.scrollTo({ x: startX, animated: false })
+            }}
+            style={StyleSheet.absoluteFill}
+          >
+            <View style={{ width: worldW, height }}>
+              <Image key={backdrop.id} source={backdrops[backdrop.art]} style={StyleSheet.absoluteFill} contentFit="cover" transition={250} />
+              {inYard.map((v, i) => (
+                <YardPup
+                  key={`${v.dog.id}-${drawStyle(v.dog.id, yard.style)}`}
+                  dog={v.dog}
+                  style={drawStyle(v.dog.id, yard.style)}
+                  outfit={yard.outfits[v.dog.id]}
+                  slot={i}
+                  worldW={worldW}
+                  yMin={height * Y_MIN}
+                  yMax={height * Y_MAX}
+                  scrollX={scrollX}
+                  viewW={width}
+                  isNew={justWelcomed.includes(v.category_id)}
+                  onOpenCloset={openCloset}
+                  onTap={tapPup}
+                  poke={poke}
+                  onEdgePan={panBy}
+                  active={focused}
+                  mood={mood}
+                  moneyLines={moneyLines}
+                  fedAt={fedAt[v.dog.id]}
+                />
+              ))}
+            </View>
+          </YardScroll>
+        </Animated.View>
+      </GestureDetector>
 
       {/* the sun sits behind the scenery, so its tap target rides on top */}
       <Animated.View style={[styles.skyTaps, parallax]} pointerEvents="box-none">
@@ -230,6 +304,23 @@ export default function Home() {
       </Animated.View>
 
       {backdrop.weather && <Weather kind={backdrop.weather} />}
+
+      <Animated.View style={[styles.pullHint, shadow, { top: insets.top + 8 }, pullHint]} pointerEvents="none">
+        <T variant="bodyBold">{"Pull down for today's receipt"}</T>
+      </Animated.View>
+      <Animated.View style={[styles.arrow, styles.arrowLeft, shadow, leftArrow]}>
+        <Pressable onPress={() => look(-1)} hitSlop={6} accessibilityRole="button" accessibilityLabel="Look left" style={styles.arrowBtn}>
+          <T style={styles.arrowText}>‹</T>
+        </Pressable>
+      </Animated.View>
+      <Animated.View style={[styles.arrow, styles.arrowRight, shadow, rightArrow]}>
+        <Pressable onPress={() => look(1)} hitSlop={6} accessibilityRole="button" accessibilityLabel="Look right" style={styles.arrowBtn}>
+          <T style={styles.arrowText}>›</T>
+        </Pressable>
+      </Animated.View>
+      <View style={[styles.minimap, { bottom: insets.bottom + 132 }]} pointerEvents="none">
+        <Animated.View style={[styles.minimapThumb, { width: (MINIMAP_W * width) / worldW }, thumb]} />
+      </View>
 
       {/* HUD */}
       <View style={[styles.hudLeft, { top: insets.top + 8 }]} pointerEvents="box-none">
@@ -301,14 +392,14 @@ export default function Home() {
         />
       )}
 
-      {toast && (
+      {shown && (
         <Animated.View
           entering={FadeIn}
           exiting={FadeOut}
           style={[styles.toast, { bottom: insets.bottom + (selectedPup ? 272 : 132) }]}
           pointerEvents="none"
         >
-          <T variant="bodyBold">{toast}</T>
+          <T variant="bodyBold">{shown}</T>
         </Animated.View>
       )}
 
@@ -317,6 +408,7 @@ export default function Home() {
       {!arriving && !yard.reward && yard.newUnlocks[0] && (
         <UnlockModal dog={dogById(yard.newUnlocks[0])} style={yard.style} onClose={yard.dismissUnlock} />
       )}
+      {receiptOpen && <DayReceipt server={dogsToday[0]?.name ?? 'Mochi'} onClose={() => setReceiptOpen(false)} />}
       {switching && <SwitchLoader to={switching} />}
     </View>
   )
@@ -519,6 +611,44 @@ const styles = StyleSheet.create({
   },
   toggleOpt: { padding: 3, borderRadius: radius.pill },
   toggleFace: { width: 26, height: 26 },
+  pullHint: {
+    position: 'absolute',
+    alignSelf: 'center',
+    paddingVertical: 4,
+    paddingHorizontal: 12,
+    borderWidth: border.thin,
+    borderColor: colors.ink,
+    borderRadius: radius.md,
+  },
+  arrow: {
+    position: 'absolute',
+    top: '50%',
+    marginTop: -23,
+    backgroundColor: 'rgba(255, 253, 247, 0.92)',
+    borderWidth: border.thin,
+    borderColor: colors.ink,
+  },
+  arrowLeft: { left: -2, borderTopRightRadius: 16, borderBottomRightRadius: 16 },
+  arrowRight: { right: -2, borderTopLeftRadius: 16, borderBottomLeftRadius: 16 },
+  arrowBtn: { width: 34, height: 46, alignItems: 'center', justifyContent: 'center' },
+  arrowText: { fontFamily: fonts.display, fontSize: 28, lineHeight: 32, color: colors.ink },
+  minimap: {
+    position: 'absolute',
+    alignSelf: 'center',
+    width: MINIMAP_W,
+    height: 7,
+    borderRadius: 4,
+    backgroundColor: 'rgba(62, 74, 94, 0.2)',
+  },
+  minimapThumb: {
+    position: 'absolute',
+    top: 0,
+    height: '100%',
+    borderRadius: 4,
+    backgroundColor: colors.paper,
+    borderWidth: 1.5,
+    borderColor: colors.ink,
+  },
   visits: {
     position: 'absolute',
     alignSelf: 'center',

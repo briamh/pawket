@@ -57,6 +57,8 @@ const BEHAVIOURS: Record<Mood, { name: Act['name']; weight: number; ms: number }
 }
 const FRAME_MS = 125 // animated walk cycle: 4 frames ≈ 2 steps a second
 const EDGE = 40
+const EDGE_PAN = 56 // carrying a pup with the finger this close to the screen edge pans the yard
+const NEARBY = 260 // pups this close notice when another is tapped
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v))
 const pick = <T extends { weight: number }>(list: T[]) => {
@@ -79,7 +81,12 @@ type Props = {
   viewW: number
   isNew: boolean
   onOpenCloset: (dogId: string) => void
-  onTap: (dogId: string) => void
+  /** with where the pup stands, so nearby pups can notice */
+  onTap: (dogId: string, x: number) => void
+  /** another pup was just tapped here: turn and perk up if close by */
+  poke?: { dog: string; x: number; at: number } | null
+  /** pan the yard by dx while a pup is carried to the edge; returns how far it really moved */
+  onEdgePan: (dx: number) => number
   /** false while another tab is open, so hidden pups don't catch its taps */
   active: boolean
   /** this month's budget mood, and what the pup can say about the money */
@@ -93,7 +100,7 @@ type Props = {
 // can't tell these callbacks only run on touches. This component opts out of
 // the compiler and its render-purity lint rules.
 /* eslint-disable react-hooks/purity, react-hooks/refs, react-hooks/immutability, react-hooks/set-state-in-effect */
-export function YardPup({ dog, style, outfit, slot, worldW, yMin, yMax, scrollX, viewW, isNew, onOpenCloset, onTap, active, fedAt, mood, moneyLines }: Props) {
+export function YardPup({ dog, style, outfit, slot, worldW, yMin, yMax, scrollX, viewW, isNew, onOpenCloset, onTap, poke, onEdgePan, active, fedAt, mood, moneyLines }: Props) {
   'use no memo'
   const width = pupWidth(dog, style)
   const height = pupHeight(dog.id, style, width)
@@ -114,6 +121,7 @@ export function YardPup({ dog, style, outfit, slot, worldW, yMin, yMax, scrollX,
   const actTimer = useRef<ReturnType<typeof setTimeout>>(undefined)
   const restUntil = useRef(0)
   const dragFrom = useRef({ x: 0, y: 0 })
+  const edge = useRef({ dir: 0, frame: 0 })
   const rest = (ms: number) => (restUntil.current = Date.now() + ms)
 
   const burst = (kind: ParticleKind, count: number) => {
@@ -243,8 +251,42 @@ export function YardPup({ dog, style, outfit, slot, worldW, yMin, yMax, scrollX,
     burst('heart', 5)
   }, [fedAt]) // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Another pup was tapped nearby: turn toward the commotion and perk up (sleepers keep sleeping).
+  useEffect(() => {
+    if (!poke || poke.dog === dog.id || act?.name === 'sleep' || lifted) return
+    const dx = poke.x - x.value
+    if (Math.abs(dx) > NEARBY) return
+    const id = setTimeout(() => {
+      stopAct()
+      rest(4000)
+      setFacing(Math.sign(dx) || 1)
+      react('perk')
+    }, 220 + Math.random() * 200)
+    return () => clearTimeout(id)
+  }, [poke]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Carried to the screen edge: keep panning the yard (and the pup with it) until moved back.
+  const stopEdge = () => {
+    edge.current.dir = 0
+    cancelAnimationFrame(edge.current.frame)
+    edge.current.frame = 0
+  }
+  const followEdge = (fingerX: number) => {
+    edge.current.dir = fingerX < EDGE_PAN ? -1 : fingerX > viewW - EDGE_PAN ? 1 : 0
+    if (!edge.current.dir || edge.current.frame) return
+    const step = () => {
+      if (!edge.current.dir) return
+      const moved = onEdgePan(edge.current.dir * 7)
+      dragFrom.current.x += moved
+      x.value = clamp(x.value + moved, EDGE, worldW - EDGE)
+      edge.current.frame = requestAnimationFrame(step)
+    }
+    edge.current.frame = requestAnimationFrame(step)
+  }
+  useEffect(() => stopEdge, [])
+
   const tap = () => {
-    onTap(dog.id)
+    onTap(dog.id, x.value)
     rest(6000)
     setBubble(null)
     if (act?.name === 'sleep') {
@@ -283,8 +325,10 @@ export function YardPup({ dog, style, outfit, slot, worldW, yMin, yMax, scrollX,
       y.value = clamp(dragFrom.current.y + e.translationY, yMin, yMax)
       tilt.value = clamp(e.velocityX / 60, -14, 14)
       if (Math.abs(e.velocityX) > 60) setFacing(Math.sign(e.velocityX))
+      followEdge(e.absoluteX)
     })
     .onFinalize((_e, ok) => {
+      stopEdge()
       if (!ok) return
       setLifted(false)
       tilt.value = withTiming(0, { duration: 180 })

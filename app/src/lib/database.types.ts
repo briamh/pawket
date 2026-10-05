@@ -672,9 +672,11 @@ export type Database = {
     Functions: {
       buy_item: { Args: { p_item: string }; Returns: number }
       claim_day: { Args: { p_tz: string }; Returns: Json }
+      claim_income: { Args: { p_tz: string }; Returns: number | null }
       claim_visits: { Args: { p_dogs?: string[]; p_tz: string }; Returns: number }
       feed_pup: { Args: { p_dog: string; p_tz: string }; Returns: Json }
       mark_no_spend: { Args: { p_tz: string }; Returns: Json }
+      pet_pup: { Args: { p_dog: string; p_tz: string }; Returns: number | null }
     }
     Enums: {
       [_ in never]: never

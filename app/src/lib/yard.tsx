@@ -55,6 +55,8 @@ type YardContextValue = YardData & {
   buy: (id: ItemId | BackdropId | 'sitter' | 'treat') => Promise<void>
   /** Give a visiting pup a treat (once a day each). */
   feed: (dogId: string) => Promise<FeedResult>
+  /** Pat a visiting pup: +1 Biscuit for the first pat each day. True if it paid. */
+  pet: (dogId: string) => Promise<boolean>
   setBackdrop: (id: BackdropId) => Promise<void>
   setOutfit: (dogId: string, outfit: Outfit) => Promise<void>
   setStyle: (style: PupStyle) => Promise<void>
@@ -70,6 +72,9 @@ type YardContextValue = YardData & {
   /** milestone pups just earned, until their celebration is dismissed */
   newUnlocks: string[]
   dismissUnlock: () => void
+  /** a small reward to mention in the yard (income logged today), until shown */
+  notice: string | null
+  clearNotice: () => void
 }
 
 const EMPTY: YardData = {
@@ -121,6 +126,7 @@ export function YardProvider({ children }: { children: ReactNode }) {
   const [data, setData] = useState<YardData>(EMPTY)
   const [reward, setReward] = useState<DayReward | null>(null)
   const [newUnlocks, setNewUnlocks] = useState<string[]>([])
+  const [notice, setNotice] = useState<string | null>(null)
   const cacheKey = `yard:${userId}`
 
   const update = useCallback(
@@ -217,6 +223,12 @@ export function YardProvider({ children }: { children: ReactNode }) {
         if (met) update(met)
         if (!error && state) applyStreak(state as StreakState)
       })
+    // +2 the first time income is logged each day
+    supabase.rpc('claim_income', { p_tz: timeZone() }).then(({ data: biscuits }) => {
+      if (biscuits == null) return
+      update({ biscuits })
+      setNotice('Income logged! 🦴 +2')
+    })
   }, [userId, sync.lastSyncedAt, dogsKey, update, applyStreak])
 
   const value = useMemo<YardContextValue>(() => {
@@ -241,6 +253,14 @@ export function YardProvider({ children }: { children: ReactNode }) {
       dogsToday,
       newUnlocks,
       dismissUnlock: () => setNewUnlocks((n) => n.slice(1)),
+      notice,
+      clearNotice: () => setNotice(null),
+      pet: async (dogId) => {
+        const { data: biscuits } = await supabase.rpc('pet_pup', { p_dog: dogId, p_tz: timeZone() })
+        if (biscuits == null) return false
+        update({ biscuits })
+        return true
+      },
       markNoSpend: async () => {
         const { data: state, error } = await supabase.rpc('mark_no_spend', { p_tz: timeZone() })
         if (error) throw new Error(/limit/.test(error.message) ? 'Only 2 no-spend days a week' : "Couldn't save. Check your connection.")
@@ -281,7 +301,7 @@ export function YardProvider({ children }: { children: ReactNode }) {
       },
       setStyle: (style) => saveProfile({ style }, { pup_style: style }),
     }
-  }, [data, reward, newUnlocks, dogsToday, userId, update, claimVisits, applyStreak, addUnlocks])
+  }, [data, reward, newUnlocks, notice, dogsToday, userId, update, claimVisits, applyStreak, addUnlocks])
 
   return <YardContext.Provider value={value}>{children}</YardContext.Provider>
 }
