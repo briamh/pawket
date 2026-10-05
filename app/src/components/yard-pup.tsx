@@ -87,6 +87,8 @@ type Props = {
   poke?: { dog: string; x: number; at: number } | null
   /** pan the yard by dx while a pup is carried to the edge; returns how far it really moved */
   onEdgePan: (dx: number) => number
+  /** called while the pup is carried, to show the pan arrows */
+  onCarry: () => void
   /** false while another tab is open, so hidden pups don't catch its taps */
   active: boolean
   /** this month's budget mood, and what the pup can say about the money */
@@ -100,7 +102,7 @@ type Props = {
 // can't tell these callbacks only run on touches. This component opts out of
 // the compiler and its render-purity lint rules.
 /* eslint-disable react-hooks/purity, react-hooks/refs, react-hooks/immutability, react-hooks/set-state-in-effect */
-export function YardPup({ dog, style, outfit, slot, worldW, yMin, yMax, scrollX, viewW, isNew, onOpenCloset, onTap, poke, onEdgePan, active, fedAt, mood, moneyLines }: Props) {
+export function YardPup({ dog, style, outfit, slot, worldW, yMin, yMax, scrollX, viewW, isNew, onOpenCloset, onTap, poke, onEdgePan, onCarry, active, fedAt, mood, moneyLines }: Props) {
   'use no memo'
   const width = pupWidth(dog, style)
   const height = pupHeight(dog.id, style, width)
@@ -275,7 +277,8 @@ export function YardPup({ dog, style, outfit, slot, worldW, yMin, yMax, scrollX,
     edge.current.dir = fingerX < EDGE_PAN ? -1 : fingerX > viewW - EDGE_PAN ? 1 : 0
     if (!edge.current.dir || edge.current.frame) return
     const step = () => {
-      if (!edge.current.dir) return
+      // back off the edge: stop, so the other edge can start a new pan
+      if (!edge.current.dir) return (edge.current.frame = 0)
       const moved = onEdgePan(edge.current.dir * 7)
       dragFrom.current.x += moved
       x.value = clamp(x.value + moved, EDGE, worldW - EDGE)
@@ -326,6 +329,7 @@ export function YardPup({ dog, style, outfit, slot, worldW, yMin, yMax, scrollX,
       tilt.value = clamp(e.velocityX / 60, -14, 14)
       if (Math.abs(e.velocityX) > 60) setFacing(Math.sign(e.velocityX))
       followEdge(e.absoluteX)
+      onCarry()
     })
     .onFinalize((_e, ok) => {
       stopEdge()

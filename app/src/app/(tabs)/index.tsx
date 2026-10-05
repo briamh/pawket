@@ -7,9 +7,14 @@ import { Gesture, GestureDetector, ScrollView, type GestureType } from 'react-na
 import Animated, {
   FadeIn,
   FadeOut,
+  runOnJS,
+  useAnimatedReaction,
   useAnimatedScrollHandler,
   useAnimatedStyle,
+  useDerivedValue,
   useSharedValue,
+  withDelay,
+  withSequence,
   withSpring,
   withTiming,
   ZoomIn,
@@ -69,17 +74,38 @@ export default function Home() {
   const placed = useRef(false)
   // Scroll position on the UI thread: drives the sky parallax and keeps pups on screen.
   const scrollX = useSharedValue(startX)
+  // The pan arrows and minimap show while the yard moves (or a pup is carried), then fade.
+  const chrome = useSharedValue(1)
+  const wake = () => {
+    'worklet'
+    chrome.set(withSequence(withTiming(1, { duration: 150 }), withDelay(1500, withTiming(0, { duration: 400 }))))
+  }
   const onScroll = useAnimatedScrollHandler((e) => {
     scrollX.value = e.contentOffset.x
+    wake()
   })
+  useEffect(() => {
+    chrome.set(withDelay(1500, withTiming(0, { duration: 400 })))
+  }, [chrome])
+  // hidden arrows shouldn't catch taps at the screen edges
+  const [arrowsLive, setArrowsLive] = useState(true)
+  useAnimatedReaction(
+    () => chrome.value > 0.05,
+    (live, was) => {
+      if (live !== was) runOnJS(setArrowsLive)(live)
+    },
+  )
   const parallax = useParallax(scrollX)
   const [sunSpins, setSunSpins] = useState(0)
   const maxX = Math.max(0, worldW - width)
 
   // Pan arrows and the minimap.
   const look = (dir: number) => scroll.current?.scrollTo({ x: clamp(scrollX.get() + dir * width * 0.8, 0, maxX), animated: true })
-  const leftArrow = useAnimatedStyle(() => ({ opacity: withTiming(scrollX.value > 8 ? 1 : 0, { duration: 200 }) }))
-  const rightArrow = useAnimatedStyle(() => ({ opacity: withTiming(scrollX.value < maxX - 8 ? 1 : 0, { duration: 200 }) }))
+  const atLeft = useDerivedValue(() => withTiming(scrollX.value > 8 ? 1 : 0, { duration: 200 }))
+  const atRight = useDerivedValue(() => withTiming(scrollX.value < maxX - 8 ? 1 : 0, { duration: 200 }))
+  const leftArrow = useAnimatedStyle(() => ({ opacity: chrome.value * atLeft.value }))
+  const rightArrow = useAnimatedStyle(() => ({ opacity: chrome.value * atRight.value }))
+  const minimap = useAnimatedStyle(() => ({ opacity: chrome.value }))
   const thumb = useAnimatedStyle(() => ({ left: (scrollX.value / worldW) * MINIMAP_W }))
 
   // Carrying a pup to the screen edge pans the yard.
@@ -282,6 +308,7 @@ export default function Home() {
                   onTap={tapPup}
                   poke={poke}
                   onEdgePan={panBy}
+              onCarry={wake}
                   active={focused}
                   mood={mood}
                   moneyLines={moneyLines}
@@ -308,19 +335,19 @@ export default function Home() {
       <Animated.View style={[styles.pullHint, shadow, { top: insets.top + 8 }, pullHint]} pointerEvents="none">
         <T variant="bodyBold">{"Pull down for today's receipt"}</T>
       </Animated.View>
-      <Animated.View style={[styles.arrow, styles.arrowLeft, shadow, leftArrow]}>
+      <Animated.View style={[styles.arrow, styles.arrowLeft, shadow, leftArrow]} pointerEvents={arrowsLive ? 'auto' : 'none'}>
         <Pressable onPress={() => look(-1)} hitSlop={6} accessibilityRole="button" accessibilityLabel="Look left" style={styles.arrowBtn}>
           <T style={styles.arrowText}>‹</T>
         </Pressable>
       </Animated.View>
-      <Animated.View style={[styles.arrow, styles.arrowRight, shadow, rightArrow]}>
+      <Animated.View style={[styles.arrow, styles.arrowRight, shadow, rightArrow]} pointerEvents={arrowsLive ? 'auto' : 'none'}>
         <Pressable onPress={() => look(1)} hitSlop={6} accessibilityRole="button" accessibilityLabel="Look right" style={styles.arrowBtn}>
           <T style={styles.arrowText}>›</T>
         </Pressable>
       </Animated.View>
-      <View style={[styles.minimap, { bottom: insets.bottom + 132 }]} pointerEvents="none">
+      <Animated.View style={[styles.minimap, { bottom: insets.bottom + 132 }, minimap]} pointerEvents="none">
         <Animated.View style={[styles.minimapThumb, { width: (MINIMAP_W * width) / worldW }, thumb]} />
-      </View>
+      </Animated.View>
 
       {/* HUD */}
       <View style={[styles.hudLeft, { top: insets.top + 8 }]} pointerEvents="box-none">
