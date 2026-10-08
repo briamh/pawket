@@ -1,195 +1,184 @@
-# Pawket — context handoff (as of 2026-10-04, tag `v4`, after the shop and the month-end report card)
+# Pawket — context handoff (as of 2026-10-08, in the middle of the "resident yard" redesign)
 
-Paste this into a new chat to continue. The project lives at `/Users/brianhuang/VibeCode-App-1` (a git repo).
+Paste this into a new chat to continue. The project lives at `/Users/brianhuang/VibeCode-App-1` (a git repo, branch **`phase-1-app-foundation`**).
+
+**Read first, in this order:**
+1. This file.
+2. The approved spec: `docs/superpowers/specs/2026-10-08-resident-yard-and-growing-up-design.md`.
+3. The step 1 build plan: `docs/superpowers/plans/2026-10-08-resident-yard-step1.md`.
+4. The progress log for that plan: `.superpowers/sdd/2026-10-08-resident-yard-step1/progress.md`. It's git-ignored and only exists on this Mac. It lists each finished task and every judgement call made along the way.
+5. `app/AGENTS.md` before touching any Expo API.
+
+## 0. Where things stand right now
+
+- **The yard is being redesigned.** Pups now **live in the yard** instead of visiting when you log. The user chooses who's out. A Pawket **level** (from XP) unlocks yard spots and new breeds. Pups will later **grow up** (Pup → Teen → Big dog).
+- **Step 1 of 4 is built and committed, but not finished:**
+  - Tasks 1–6 of the plan are committed: `80202f0` … `8b9e3b3`.
+  - **Task 7 (simulator check) is partly done.** The yard, the level badge and the Who's out today? picker render on the iPhone 18 Pro simulator. Toggling a pup was checked on web, and the server saved it.
+  - **Still to check on the phone:** toggling pups in the picker, logging a new expense category (pups should cheer, toast "Your pups cheered! 🦴 +5", +5 Biscuits, and no second cheer after relaunching), and the `/level` screen.
+  - **Then the final review.** Run one review of everything built in step 1, as the `superpowers:executing-plans` skill describes. Fix Critical/Important findings with a failing test first, then **push**: the branch is **6 commits ahead of origin**.
+- **The evolutions (Teen and Big dog) aren't started.** The user asked on 2026-10-08 whether they'd been made: not yet. They're step 3. I offered to make the two Samoyed drawings early so the user can approve the look. Wait for the user's choice.
 
 ## 1. The goal
 
 Build **Pawket**, an English personal-budgeting app for **iPhone and Android**, modelled on the Chinese app **喵喵记账 (Meow Meow Ledger)** (App Store id 1483024444). The difference is that the cute characters are collectible **dogs** instead of cats.
 
-- **The loop:** log expenses and income, and dogs visit your yard (up to 3 per day, one per new expense category). You earn Biscuits (the in-app currency) and can dress dogs up (Pup Closet) or buy yard backdrops (Yard Shop).
+- **The loop (new):**
+  - Log expenses and income every day to earn XP and level up.
+  - Each level-up lets you pick a new breed, and some levels add yard spots.
+  - Choose up to N pups to be out in the yard.
+  - Feed and pat them to grow friendship, which (later) makes them grow up.
+  - Logging still pays Biscuits, the in-app currency, which buy outfits (Pup Closet), yard backdrops (Yard Shop), treats, dog sitters and, soon, extra yard spots.
 - **Scope:** the user wants **all** of the original app's features eventually.
 - **How we work:**
-  1. A web mockup came first, as the design reference.
-  2. The real app is built in phases.
-  3. The user reviews each phase and says "go" before the next one starts.
+  - Brainstorm, then write a spec, then a plan, then build in steps.
+  - The user says **"go"** before each step starts. Don't build ahead of a "go".
+  - Big features use the superpowers skills: `brainstorming` → `writing-plans` → `executing-plans`. The user chose **"Native"** execution: build the tasks in this session, then one review at the end.
 - **About the user:**
   - They're new to git, so explain git steps plainly.
   - They sign in to GitHub and external services themselves; never enter their credentials.
   - Their speech-to-text writes "Higgsfield" as "Hexfill".
-  - They work in **ponytail** mode (shortest working solution, minimal prose) and approve each step with "go".
+  - They work in **ponytail** mode (shortest working solution, minimal prose).
   - **Phones first:** build and verify new features in the iOS simulator. Web only has to keep loading (guard native-only APIs with `Platform.OS`).
-  - **Only update this file when they ask** (their instruction on 2026-09-30).
-  - When they say "save this version", they mean: commit, push, and tag the next `vN` (lowercase, like `v2`, `v3`, `v4`).
+  - **Only update this file when they ask.** They asked on 2026-10-08.
+  - "Save this version" means: commit, push, and tag the next `vN` (lowercase). The last tag is `v4`, so the next is `v5`.
 
 ## 2. Key decisions (and why)
 
 | Decision | Why |
 | --- | --- |
 | Name **Pawket**; dogs, not cats | The user chose it from a list of suggestions. |
-| **Hand-drawn colored-pencil doodle** art for everything; **3D rejected** | The user said the 3D pups were "not what I'm looking for". The doodle look is the brand. |
-| All image/video generation through the **Higgsfield MCP** (nano_banana_2, 2k) | User requirement. |
-| **Sticker (static) dogs are the default**; "Animated" is a toggle, with a loading screen when switching | The user asked for the old sticker look to be the default. |
-| Real app stack: **Expo (React Native) + Supabase**, one codebase for iOS and Android | The user wants React and Supabase and both platforms. They considered Swift but chose Expo. |
-| **Widgets later**, so from day 1 we use Expo dev builds (not Expo Go) and an iOS App Group `group.com.briamh.pawket` | iPhone widgets must be written in Swift and share data through the App Group, and Android widgets can be JSX. Having this in place early avoids a rewrite. |
-| **Guest (anonymous) sign-in first**; link Apple, Google or email later | Nobody is forced to sign up before logging their first expense. |
-| **Offline-first:** a SQLite copy on the phone plus a **custom sync engine**, not PowerSync | PowerSync would need an extra vendor account and a reset of the database password. The custom engine is one file (`app/src/db/sync.tsx`), and the data model can still move to PowerSync later. |
-| Money stored as **whole cents** (bigint/integer) | Totals never drift. |
-| **Soft deletes** (`deleted_at`); the **server stamps `updated_at`** on insert and update | Deletions sync to every device, and "changed since" pulls don't depend on phone clocks. |
-| Repeating entries generated **on the phone after each pull**, with **deterministic IDs** (SHA-1 of rule + date) | Two devices never double-post, and entries you deleted aren't re-created. |
-| Row-level security on every table; only the **publishable** key in the app | Security. `.env` is gitignored. |
-| Project folder **renamed** from "VibeCode App 1" to **"VibeCode-App-1"**; the old name is a symlink | CocoaPods and Expo iOS build scripts break on paths with spaces. |
-| Bundle id / Android package **`com.briamh.pawket`**; URL scheme **`pawket://`** | Chosen default; it can be changed before store submission. |
-| Budgets are **monthly** (one overall plus optional per-category limits); warning at 80%, red when over | Matches the original app. |
-| A custom doodle **date picker** instead of a native module | Works on iOS, Android and web, and matches the art. |
-| The keypad keeps normal `onPress` (no touch-down hack) | Rapid-tap drops seen during testing were caused by the simulator tap tool, not the app. Taps spaced ~1–2 s apart all registered. |
-| **Habit loop** (design: `/Users/brianhuang/.claude/plans/don-t-build-right-now-wondrous-swan.md`): streaks, treats, friendship, milestone pups, budget mood | The user wants the app fun *and* useful. Tracking money **well** (not just often) is how you collect pups and outfits, Duolingo-style but warm. |
-| Notifications **always gentle**: at most 1 a day, only if today hasn't counted, pause after 7 quiet days | The user's choice. |
-| Neglect: hearts **fade slowly**, never below the level reached | The user's choice. Unlocks are never taken away. |
-| Treats come from daily logging, the Biscuit shop, the check-in calendar, and special treats (not built) | The user's choice. |
-| No-spend days count for the streak, **max 2 per rolling 7 days** | The user said more is "not realistic". |
+| **Hand-drawn colored-pencil doodle** art for everything; **3D rejected** | The user said the 3D pups were "not what I'm looking for". |
+| All image generation through the **Higgsfield MCP** (nano_banana_2, 2k) | User requirement. |
+| Sticker pups are the default; "Animated" is a toggle | The user asked for the sticker look as the default. |
+| **Expo (React Native) + Supabase**, one codebase for iOS and Android; dev builds (not Expo Go); App Group `group.com.briamh.pawket` for future widgets | The user chose it. Widgets need Swift and the App Group later. |
+| Guest (anonymous) sign-in; **sign-in UI is "coming soon"** (`SIGN_IN_LIVE = false` in `components/account-card.tsx`) | The user skipped the Supabase email/Google setup for now. The real flows are in `lib/auth.ts`. |
+| Offline-first: SQLite on the phone plus a custom sync engine (`app/src/db/sync.tsx`) | Avoids an extra vendor. |
+| Money stored as whole cents; soft deletes; the server stamps `updated_at` | Totals never drift, and deletes sync. |
+| **Currencies, XP, levels and owned pups are server-owned** and only change in SECURITY DEFINER functions | They can't be edited from a phone. |
 | Rewards are paid **per day, never per entry** | So logging junk entries earns nothing. |
-| **Currencies are server-owned** (Biscuits, treats = `wallets.kibble`, dog sitters) and change only in SECURITY DEFINER functions | Balances can't be edited from a phone. |
-| The app picks which pups visit (`dogsForDay`, seeded by user and day); the server records it | No server-side shuffle needed. Tampering only changes the user's own collection. |
-| A milestone pup earned today joins visits **tomorrow** (`unlockedBefore`) | Unlocking mid-day would reshuffle today's visitors. |
-| The new breeds are **sticker-only**: `drawStyle()` draws them as stickers in Animated mode | Animated sprite sheets aren't made yet. |
-| The yard chip shows **money left** ("$15.82 left" / "$X over budget") | "Budget 84%" confused the user. It now matches the Ledger. |
-| The user works in **ponytail** mode (shortest working solution, minimal prose) and approves each step with "go" | User preference. |
-| **Sign-in is UI-only for now** (`SIGN_IN_LIVE = false` in `components/account-card.tsx`); everyone stays a guest | The user chose to skip the Supabase email/Google setup until later. The real flows are already written in `lib/auth.ts`. |
-| **Shop packs are UI-only**: real-money treat/Biscuit packs show placeholder prices and a "coming soon" card | The user asked for the UI first; purchases come later (RevenueCat or an Edge Function that checks receipts before crediting). |
-| **Report card grade** = budget (×2) + days logged, A–D, never F; with no budget, logging alone | Gentle, Duolingo-style. Saving money does not count toward the grade (the user may want to change that). |
-| The yard ignores touches while another tab is open | On iOS the yard stays mounted under other tabs (iOS 27 fix), and its pups' gestures were stealing taps meant for those tabs. |
+| **Resident yard (2026-10-08):** pups live in the yard; you pick who's out | The user wants the yard to feel like their own collection. |
+| **Two kinds of level:** your Pawket level unlocks spots and breeds; each pup's friendship level unlocks its stages | The user's choice. |
+| **XP:** +10 for each day that counts; +25/50/100 at 3/7/30-day streaks; +100 for a month under budget | Good habits, not entry counts. |
+| **Level curve:** L→L+1 takes 50 × L XP (total for level L is 25·L·(L−1)), so level 5 = 500 XP and level 10 = 2,250 | It must match between `lib/levels.ts` and the server's `_add_xp`. |
+| **Each level-up offers 2–3 breeds; you pick 1** (rarer breeds likelier at higher levels; Bernese only from level 8). The 5 milestone goals still unlock their breed too. With every breed owned, a level-up pays level × 20 Biscuits | The user chose picking over surprise pups. |
+| **Spots:** 3, +1 at level 5, +1 at level 10, then up to 3 bought spots at 300 / 600 / 1,000 Biscuits (8 at most) | The user's choice. |
+| Logging still pays **+5 Biscuits for each of the first 3 expense categories a day**, and the pups **cheer** | Keeps the instant "logging feels good" reward. |
+| **Stages:** Pup (today's art) → Teen at friendship Lv 2 → Big dog at Lv 4. You can switch back at any time. **Stickers only** (24 Higgsfield drawings), **Samoyed first** for the user's style approval | The user's choice. Animated grown-up poses can come later. |
+| Yard extras: pull-down receipt, pan arrows and minimap (fade when idle), nearby pups react, +1 Biscuit for the first pat of each pup per day, +2 for logging income once a day, auto-pan when carrying a pup to the edge | Ported from the mockup on 2026-10-05. |
+| Notifications are always gentle (at most 1 a day, pause after 7 quiet days); hearts fade slowly but never below the level reached; no-spend days max 2 per 7 | The user's choices. |
+| Report card grade = budget (×2) + days logged, A–D, never F | Gentle, Duolingo-style. |
 
 ## 3. Current state
 
-### Done (committed and pushed)
+### Done and pushed (up to `b405e0e`)
 
-**Web mockup** (`mockup/`, Vite + React; tag **`v2`** = commit 23bd231, also on `origin/main`). Reference only now; not developed further.
-- Home yard: a wide scrollable garden with sun, clouds and parallax.
-- Dogs in sticker and animated modes, with a sticker/animated toggle, a switch loader and a launch splash.
-- Pup Closet with outfits, and the Yard Shop (backdrops garden / beach 150 / sakura 300 / snow 450).
-- Dog-ex, daily check-in, receipt pull-down, and the Ledger / Bills / Savings / Me screens.
-- Receipt photos on entries (commit c31d54d, branch `feature/dog-styles-wardrobe`).
-- Seven dogs: Mochi (samoyed), Bean (pug), Biscuit (shiba), Waffles (corgi), Pudding (pomeranian), Noodle (dachshund) and Sesame (husky, Rare). Five are still locked: Golden, Frenchie, Beagle, Poodle and Bernese.
+- **Web mockup** (`mockup/`; tag `v2`). Reference only now.
+- **Phase 1 and the money features:**
+  - ledger, categories, budgets and repeating entries;
+  - accounts and transfers, stats, Bills and Savings plans;
+  - offline sync.
+- **Yard** (older work):
+  - living pups (wander, tricks, drag) and the animated sky;
+  - Pup Closet, Yard Shop, Dog-ex;
+  - Paw Streak and dog sitters, friendship and feeding, 5 milestone pups;
+  - budget mood, gentle reminders, receipt photos;
+  - check-in celebration, shop treats tab, month-end report card.
+- **`e03c0f7` yard extras:**
+  - pull-down café receipt (`components/day-receipt.tsx`);
+  - ‹ › arrows and minimap;
+  - nearby pups perk up when one is tapped;
+  - pat +1 and income +2 Biscuits (server `pet_pup`, `claim_income`, `daily_bonuses` table);
+  - edge auto-pan while carrying a pup.
+- **`b405e0e` fixes:**
+  - the arrows and minimap show while the yard moves or a pup is carried, then fade after 1.5 s (`chrome` shared value in `app/(tabs)/index.tsx`), and hidden arrows don't catch taps;
+  - a carried pup can now pan toward both edges (the pan loop's frame handle wasn't being cleared).
+- **`6c67026` spec** and **`56eba30` plan** for the resident yard. Both are pushed.
+- `main` was fast-forwarded to `3eaff72` (v4) on 2026-10-05. It doesn't have anything after that yet.
 
-**Real app** (`app/`, branch **`phase-1-app-foundation`**; tags **`v3`** = 6812ba5 (habit loop 1–5 + yard polish) and **`v4`** = this handoff's commit):
-- **Phase 1** (968596f, de78dad):
-  - Expo SDK 57 app shell: Expo Router tabs with a custom paper tab bar (Ledger · Bills · + · Savings · Me). The yard is the home route.
-  - Theme, Fredoka/Nunito/Gaegu fonts and doodle art.
-  - Guest sign-in and Supabase connected.
-  - Runs in the iOS 27 simulator.
-- **Ledger step** (0d66f28):
-  - Add/edit/delete entries: keypad with +/− math, note, account chip, date picker.
-  - Custom categories: add, rename, recolor, icon, reorder, hide.
-  - Month view: summary card and records grouped by day.
-  - Offline SQLite plus two-way sync, with a sync status cloud.
-- **Money features** (627962c):
-  - Budgets, and repeating entries (weekly/monthly/yearly, end date, pause).
-  - Account balances, net worth, add/edit/archive accounts, transfers and per-account activity.
-  - Ledger Stats: donut, daily bars, top categories, change vs last month.
-  - Bills tab: year balance, "Coming up" and a monthly table.
-  - Savings: Free / 52-Week / 365-Day / Monthly plans with tick-off grids, deposits and withdrawals, and history.
-  - Me: shortcuts to Budgets, Repeating and Categories.
-- **Yard step** (2026-09-29):
-  - Pups visit for the first 3 expense categories logged each day. Which pup comes is a shuffle seeded by user + day (`dogsForDay`), so every device agrees without storing it.
-  - "A pup is visiting!" welcome after logging; the add sheet jumps to the yard when a new pup is on its way. Welcomes seen are kept per day in the local `meta` table.
-  - Biscuits: server function `claim_visits(tz)` pays 5 per visit (max 3/day, safe to repeat), called after every sync. `buy_item(id)` spends them. The wallet stays read-only to the app.
-  - Living pups: wander, look around, scratch, sit, nap (Zzz), tap for a trick + speech bubble, double-tap for the Closet, drag to move. Sticker (default) and Animated styles with a short loader when switching.
-  - Pup Closet (outfits drawn from anchors), Yard Shop (4 backdrops, snow/petal weather), Dog-ex.
-  - Server tables: `shop_items` (prices), `owned_items`, `pup_visits`; `profiles.backdrop`/`outfits`/`pup_style`. The app only draws items the user owns.
-- **Animated sky** (ba07d4f): parallax, drifting clouds, a swaying sun you can tap to spin (`components/sky.tsx`). Scroll position lives on the UI thread (`useAnimatedScrollHandler`).
-- **Habit loop step 1: Paw Streak** (2026-09-29). Full design: `/Users/brianhuang/.claude/plans/don-t-build-right-now-wondrous-swan.md`.
-  - A day counts if anything is logged, or via No-spend (max 2 per rolling 7 days).
-  - Counted days pay the 7-day check-in reward (treats = wallet `kibble`, plus Biscuits); 3/7/14/30… days pay a bonus and a dog sitter.
-  - Dog sitters (max 2; earned, or 60 Biscuits) cover missed days automatically.
-  - Server: `day_marks` table, `claim_day(tz)` (called after every sync, after `claim_visits`), `mark_no_spend(tz)`, and `buy_item('sitter')`.
-  - App: treats pill and Streak button on the yard HUD, `app/checkin.tsx` (Paw Streak screen), "Day N check-in" celebration, `components/streak-week.tsx` (week grid; rewards must match `_count_day`).
-- **Habit loop step 2: Friendship** (2026-09-29).
-  - Tap a pup → a card with its friendship level, hearts and "Give a treat" (it offers to buy one for 15 Biscuits when out).
-  - Feeding: +1 heart, +2 Biscuits, once per pup per day. Levels at 3/8/15/25/40 hearts; a level-up pays level × 25 Biscuits + 1 treat.
-  - Hearts fade 1 per 3 days away (applied on return, in `_count_day`), never below the current level.
-  - The Dog-ex shows met pups (from `pup_visits.dog`) with level and hearts, and the rest as silhouettes.
-  - Server: `friendships` table, `feed_pup(dog, tz)`, `claim_visits(tz, dogs)` (records which pup came; the app passes `dogsForDay`), `buy_item('treat')`. `FRIEND_LEVELS` in `pups.ts` must match `_level`.
-  - Not built yet from the design: Lv1 lines, Lv3 signature outfits (need art), Lv4 resident pups, Lv5 gold frame.
-- **Habit loop step 3: Milestone pups** (2026-09-29).
-  - 5 new breeds (Higgsfield stickers; raw art in `art/dogs/raw`, cut out by `cut_background` in `scripts/export_assets.py`), with outfit anchors in `mockup/src/anchors.json`:
-    - Honey (Golden): 7-day streak
-    - Scout (Beagle): 50 entries
-    - Baguette (Frenchie): a month under budget
-    - Bonbon (Poodle): 3 pups at friendship Lv3
-    - Maple (Bernese, Legendary): 30-day streak
-  - Server: `unlocks` table; `_check_unlocks` runs in `claim_day` and `feed_pup`, which return `unlocked`.
-  - App: "New pup unlocked!" pop-up; the Dog-ex shows 🔒 goals.
-  - A pup earned today joins the visit pool tomorrow (`unlockedBefore`), and comes first until met, so today's visitors never reshuffle.
-  - The new breeds have no animated poses yet: `drawStyle()` in `components/pup.tsx` draws them as stickers in Animated mode.
-- **Habit loop step 4: Budget mood** (2026-09-29).
-  - The yard reads this month's budgets (`listBudgetsForMonth`), and `lib/budget-talk.ts` sets the mood from the overall budget, or else the worst category:
-    - **happy** below 80%;
-    - **worried** from 80% (pups look around, "!");
-    - **glum** when over (pups sit and nap, "…", and only perk up when tapped).
-  - The visits chip shows what's left of the overall budget ("$15.82 left", or "$X over budget"), the same figure as the Ledger, in the mood colour.
-  - Tapped pups talk about the real numbers ("Coffee budget: $12.00 left (30%)"): always when it's tight, otherwise half the time. With no budget set they suggest making one.
-- **Habit loop step 5: Reminders + receipt photos** (2026-09-29). **Phones only**: the user said web doesn't need these, so both are hidden or skipped on web.
-  - New native modules: `expo-notifications`, `expo-image-picker`, `expo-image-manipulator` (plugins and permission text in `app.json`).
-  - Reminders (`lib/reminders.ts`, run by `useReminders()` in `_layout.tsx`): local notifications only. On open, on resume, when today counts, or when the setting changes, the app cancels everything and schedules the next 7 days at the chosen time (`reminderTimes` in `lib/dates.ts`, tested), skipping today once it counts. So they stop after 7 days without opening the app.
-    - The text names that day's first pup from `dogsForDay`.
-    - Permission is asked once, after the first "A pup is visiting!" welcome (`askOnce`).
-    - The setting (on/off plus time in 30-min steps, default 8:00 PM) is in Me and stored in the local `meta` table under `reminder`.
-  - Receipts (`lib/receipts.ts`): a camera chip on the add sheet opens a menu with Take photo / Choose from Photos / View / Remove.
-    - The photo is shrunk to 1600px JPEG and uploaded **as soon as it's picked**, to `receipts/<user_id>/<entry_id>.jpg`. New entries get their id up front (`createEntry(..., id)`). Save waits for the upload. Offline, the upload fails with a clear hint and the entry saves without a photo.
-    - `receipt_path` syncs like other entry fields. Removing the receipt or deleting the entry deletes the file (best effort).
-    - Ledger rows show a thumbnail (signed URLs, cached by path + `updated_at`); tapping it opens `app/receipt.tsx` (full screen, pinch to zoom).
-    - No Biscuit reward for receipts (the user's choice).
-- **Yard polish** (2026-09-29):
-  - Tap the visits/budget chip above + to fade it into a small paw bubble at bottom-left (tinted when the budget is tight or over); tap the bubble to bring it back. Saved per device in `meta` (`yard:chip`).
-  - Check-in celebration (`components/day-reward.tsx`, replaces the old `RewardModal`): flame pops and wiggles over turning doodle sun rays, treats/biscuits/paws burst out, the streak number ticks up, a paw stamp thumps onto today's box (`StreakWeek`'s `stamp` slot), reward pills pop in, and "Woof!" flies them up to the wallet pills. Skipped when the phone's Reduce Motion is on.
-  - To preview it, temporarily render `<DayRewardModal reward={{ streak: 7, slot: 7, treats: 3, biscuits: 50, sitter: true }} … />` in the yard.
-- **Habit loop step 6: Sign-in** (2026-09-30), in the Me tab (`components/account-card.tsx`, `lib/auth.ts`). **Switched off** (485c400): `SIGN_IN_LIVE = false`, so Me shows Continue with Apple / Google / email buttons that only say "Coming soon!" and nothing is sent. Flip the flag once the dashboard settings below are on. The notes below describe the flows behind the flag.
-  - Guest card with two modes: **Save this guest** (links email or Google to the guest, so the user id and all data stay) and **I have an account** (switches this phone to an existing account after a "Switch to your account?" warning; the sync engine clears the guest's local copy and pulls the account's data).
-  - Email uses a 6-digit code: `updateUser({ email })` + `verifyOtp(type 'email_change')` to save; `signInWithOtp({ shouldCreateUser: false })` + `verifyOtp(type 'email')` to sign in.
-  - Google uses `linkIdentity` / `signInWithOAuth` in a secure browser (`openAuthSessionAsync`) returning to `pawket://auth-callback` (`app/auth-callback.tsx` redirects to Me). The Google button only shows once Google is switched on in Supabase (read from the public `/auth/v1/settings`).
-  - Signed in: shows the provider(s) + email and **Sign out** (blocked while changes are waiting to upload). Signing out starts a fresh guest on the phone.
-  - Supabase errors are translated to plain words (`friendly()` in `lib/auth.ts`).
-  - **Sign in with Apple is not built in**: its capability can't be built without a paid Apple Developer team ("No code signing certificates"). Add it back later with `npx expo install expo-apple-authentication`, `ios.usesAppleSignIn: true`, and `linkIdentity/signInWithIdToken({ provider: 'apple', token, nonce })` (Apple gets the SHA-256 of the nonce). Apple requires it on the App Store if Google sign-in is offered.
-  - **Waiting on dashboard settings** (the app works as soon as these are on; see "Supabase auth settings to switch on" below).
-- **Yard tap fix** (485c400): `app/(tabs)/index.tsx` tracks focus (`useFocusEffect`) and sets `pointerEvents="none"` plus `active={false}` on `YardPup` gestures while another tab is open.
-- **Shop: Treats + Yard tabs** (739f131, `app/shop.tsx`; open a tab with `/shop?tab=yard`):
-  - **Spend Biscuits** (real, server-side through `buy_item`): a treat for 15, a dog sitter for 60 (shows "Full" at 2/2). Buys instantly, with a floating "+1" and the counters popping; short on Biscuits → the row shakes and says how many more are needed.
-  - **Treat & Biscuit packs** (UI only, `PACKS` in `shop.tsx`): Treat Bag 10/$0.99, Treat Jar 30/$2.49 "Popular", Treat Basket 80/$4.99 "Best value", Biscuit Sack 500/$1.99, Biscuit Chest 1,500/$4.99 "Best value". Tapping opens a "coming soon" card.
-  - New Higgsfield art: `art/icons/sheet_shop.png` (bag, basket, sack, chest) plus the unused jar from `sheet_streak_treats.png`. `cut_background` takes `holes` to clear enclosed gaps (the basket handle).
-  - `components/bouncy.tsx`: `Bouncy`, a Pressable that squishes and springs back. Used on shop buttons, `PrimaryButton`, `DashedButton`, the + button and the report card. `BiscuitPill` pops when its number changes.
-- **Month-end report card** (4a1912e, `app/report.tsx?ym=YYYY-MM`, grading in `lib/report-card.ts` with tests):
-  - Opens once per month on the first open after the month ends (meta key `report:YYYY-MM`), after any welcome/celebration, and only if that month has entries. Reopen any past month from the Ledger ("See September's report card"; hidden for the current month).
-  - Shows the pup of the month (`dogsForDay(user, 'YYYY-MM-01')[0]`), a stamped grade (A Top Dog! / B Good Pup! / C Getting there / D Fresh start) with a line from the pup, spent / came in / saved, budget left or over, category budgets kept, days logged, change vs last month, and the top 3 categories.
-- **Verified** in the iPhone 18 Pro simulator: reminders, receipts, the celebration, the coming-soon sign-in, the shop (a real treat purchase, the pack card, both tabs) and the report card (auto-opens once, reopens from the Ledger). Checks pass: `tsc`, `expo lint`, `jest` (28 tests: money math, schedule dates, reminder times, pup shuffle, budget talk, report grades), `expo-doctor` 21/21.
+### Committed but NOT pushed (resident yard step 1, tasks 1–6)
 
-### In progress
+- **`80202f0`:** `app/src/lib/levels.ts` (`xpForLevel`, `levelFromXp`, `progress`, `dayXp`, `spotCount`, `spotPrice`, `SPOT_LEVELS`, `STARTERS`), with tests.
+- **`607e00a`:** migration `supabase/migrations/20261008120000_resident_yard.sql`, **already applied** to Supabase.
+  - **New columns:** wallets `xp`, `level`, `bought_spots`; profiles `yard text[]`, defaulting to the 3 starters.
+  - **New tables:** `owned_pups(dog, stage, source)` and `level_offers(level, options, picked)`.
+  - **New functions:**
+    - `_give_starters` (trigger: every new wallet owns samoyed, pug and shiba);
+    - `_offer_options` (weighted sample);
+    - `_add_xp` (handles multi-level jumps and creates the offers);
+    - `set_yard(p_dogs)`;
+    - `_in_yard`.
+  - **Changed functions:**
+    - `_count_day` now adds XP;
+    - `_check_unlocks` adds milestone pups to `owned_pups` and pays +100 XP for a month under budget;
+    - `feed_pup` / `pet_pup` now require the pup to be owned **and** out (the error text still says "not visiting today" so the app's message mapping keeps working).
+  - **Backfill:**
+    - owned pups = pups already met + starters + milestone pups;
+    - yard = up to 3, met pups first;
+    - xp = 10 × days counted.
+  - **Tested** with rollback blocks; the details are in the progress log.
+- **`1037b8b`:** `lib/yard.tsx` (`YardProvider`):
+  - exposes `pups` (owned dog ids), `stages`, `yard`, `xp`, `level`, `boughtSpots`, `spots` and `setYard()`;
+  - `loadPups()` / `refreshPups()` reload them after claim_day, no-spend and feeding;
+  - removed: `dogsToday`, `met`, `metBefore`, `unlockedBefore` and the welcome flow;
+  - Dog-ex uses `pups`, and the reminder text names the first pup that's out.
+  - Note: **`owned` still means bought shop items**, which is why owned pups are called `pups`.
+- **`bc287a7`:** the yard draws `yard.yard`, and the "A pup is visiting!" pop-up is gone.
+  - The cheer: `lib/cheer.ts` (`cheerCount`, tested). `index.tsx` counts today's new categories with React's "adjust state during render" pattern and passes `cheerAt={cheers}` to `YardPup`, which hops and shows hearts.
+  - The notification-permission prompt (`askOnce`) now appears on the first cheer.
+  - `db/visits.ts` keeps only `todaysVisits`.
+- **`1f2fa69`:** `app/yard-picker.tsx`, the **Who's out today?** sheet.
+  - It has the owned grid with ✓ toggles, unfound silhouettes ("Find at a level-up", plus the goal for milestone breeds), and the spot rows: locked "Unlocks at Lv 5/10", and the next buyable spot shown with a **disabled** "Coming next update" button.
+  - The yard chip reads "N/M pups out": tapping it opens the picker, and a long press tucks it into the paw bubble.
+- **`8b9e3b3`:**
+  - `components/level-badge.tsx`: "Lv N" plus an XP bar under the treats pill;
+  - `app/level.tsx`: the read-only Pawket Level screen (level, XP bar, how to earn XP, the next 5 levels).
+- **Checks:** `tsc` and `expo lint` are clean, and `npm test` passes **37/37**.
 
-- Nothing half-built. Working tree clean after the `v4` commit.
+### Simulator test player (after the iPhone 18 Pro was erased on 2026-10-05)
 
-### Still open (not built in the real app)
+- Guest `2f3371f9…`: level 1, 10 XP, about 219 Biscuits, 1 treat.
+- Owns pug, corgi, dachshund, samoyed and shiba. Its yard is Bean, Waffles and Noodle (pug, corgi, dachshund).
+- The web guest is `46e14a74…`, and the scratch guest for SQL tests is the wallet whose `user_id::text like 'effe0d4d%'`.
 
-- **Yard extras not ported yet:** pull-down daily receipt, pan arrows/minimap, nearby pups reacting to a tap, +1 Biscuit for petting, +2 for income, edge auto-pan while carrying a pup. Closet/shop changes need a connection (they roll back offline).
-- **From the habit-loop design:** savings cheer (pups celebrate a ticked savings step or a reached goal); friendship rewards (Lv1 greeting line, Lv3 signature outfits that need art, Lv4 resident pups, Lv5 gold Dog-ex frame); special treats that attract a breed; animated sprite sheets for the 5 new breeds.
-- **Turn on what's UI-only:** sign-in (dashboard steps below, then `SIGN_IN_LIVE = true`; Apple needs a paid Apple Developer team) and real-money packs (RevenueCat or StoreKit/Play Billing plus a server-side credit).
-- **Receipts:** on-device receipt scanning (read the total from the photo).
-- **Later:**
-  - Face ID lock and CSV export/import.
-  - Multiple books (the table exists, but there's no UI yet).
-  - Currency choice.
-  - Widgets.
-  - In-app purchases (RevenueCat), Sentry.
-  - EAS builds for real phones, TestFlight, and Play internal testing.
-- **Git:** `main` doesn't include the real app yet. Merge `phase-1-app-foundation` into `main` once the user approves. Local `main` is behind `origin/main`.
+## 4. Next steps (in order; each step needs the user's "go")
 
-## 4. Specifics relied on
+1. **Finish step 1:**
+   - Do the rest of the plan's Task 7 checks in the simulator (above).
+   - Run the final review of everything built since `56eba30`, using the `superpowers:executing-plans` final-review section. The subagent-driven-development skill has a `review-package` script; its `task-done` script was **blocked by a safety check**, so write progress-log lines by hand.
+   - Fix Critical/Important findings with a failing test first.
+   - Then **`git push`**, and delete `.superpowers/sdd/2026-10-08-resident-yard-step1/` once the review is clean.
+2. **Step 2, picks and spots.** Write its detailed plan first with `superpowers:writing-plans`. It covers:
+   - server functions `pick_pup(p_level, p_dog)` (only from that level's offer, once, not already owned; puts the pup out if there's a free spot) and `buy_spot()` (300/600/1,000, at most 3);
+   - a **level-up card** queued after `DayRewardModal`, which reads unpicked `level_offers` and shows "Choose a new friend" with 2–3 stickers;
+   - enabling the Buy button in the picker;
+   - the pending offer and past picks on `/level`.
+3. **Step 3, growing up:**
+   - **Server:** `set_stage(p_dog, p_stage)`. Stage 2 needs `_level(hearts) >= 2`, stage 3 needs `>= 4`, and stage 1 is always allowed.
+   - **`levels.ts`:** add `STAGE_LEVELS = [0, 2, 4]` and `STAGE_SCALE = [1, 1.2, 1.45]`.
+   - **Pup card:** a **Grow** row (Pup / Teen / Big dog), with locked stages showing their friendship level.
+   - **"Bean can grow up!" card:** Grow now / Later.
+   - **Drawing:** `components/pup.tsx` draws `stickers[\`${dog}_${stage}\`]` for stages 2–3, and Animated mode draws grown stages as stickers (as `drawStyle()` does for the milestone breeds). Anchors are keyed by `${dog}_${stage}`.
+   - **Art:** Samoyed Teen and Big dog via Higgsfield, then **stop for the user's style approval**.
+4. **Step 4, the rest of the art:** Teen and Big dog for the other 11 breeds, plus anchors.
+5. **Older open items** (not started):
+   - **Habit-loop ideas:** savings cheer; friendship rewards (Lv1 greeting line, Lv3 signature outfits that need art, Lv5 gold Dog-ex frame); special treats that attract a breed; animated sheets for the 5 milestone breeds.
+   - **Turning on what's UI-only:** sign-in (the Supabase dashboard steps below, then `SIGN_IN_LIVE = true`; Apple needs a paid developer team) and real-money packs (RevenueCat).
+   - **Later:** reading the total from receipt photos, Face ID lock, CSV import/export, multiple books, currency choice, widgets, Sentry, and EAS / TestFlight / Play builds.
+   - **Known bug, now gone:** the "welcome only shows after relaunch" bug disappeared with the welcome pop-up. There is a task chip for it that can be dismissed.
+   - **Merge to `main`** again when the user asks.
+
+## 5. Specifics relied on
 
 **Links and accounts**
 - GitHub: https://github.com/briamh/pawket (private).
-  - Branches: `main`, `feature/home-mockup`, `feature/dog-styles-wardrobe`, `phase-1-app-foundation` (all current work). Tags: `v2` (mockup), `v3`, `v4`.
+  - Branches: `main` (at v4), `phase-1-app-foundation` (all current work), plus the older `feature/*` branches.
+  - Tags: `v2`, `v3`, `v4`.
 - Supabase project **`pawket`**:
-  - ref `zavrojhyxlqpttfppuiz`, region us-east-1, free plan, org "briamh's Org" (id gknrxidboxlbsawfazgb).
-  - URL: https://zavrojhyxlqpttfppuiz.supabase.co
-  - Anonymous sign-ins: ON.
+  - ref `zavrojhyxlqpttfppuiz`, us-east-1, free plan, org "briamh's Org" (`gknrxidboxlbsawfazgb`);
+  - URL https://zavrojhyxlqpttfppuiz.supabase.co;
+  - anonymous sign-ins are on.
+  - Apply migrations with the Supabase MCP `apply_migration`.
 - Migrations (all applied), in `supabase/migrations/`:
   - `20260927200000_init_ledger.sql`
   - `20260927201000_index_entries_book.sql`
@@ -199,81 +188,102 @@ Build **Pawket**, an English personal-budgeting app for **iPhone and Android**, 
   - `20260929180000_paw_streak.sql`
   - `20260929200000_friendship.sql`
   - `20260929220000_unlocks.sql`
-- Higgsfield: the user has **Plus**, so art doesn't need rationing (one 2k nano_banana_2 sheet per batch of 4 icons).
-  - New icons are drawn as a 2×2 sheet with `art/icons/sheet_ui.png` or `sheet_streak_treats.png` as the style reference (upload with `media_upload`, PUT the bytes with curl, `media_confirm`, then pass the media id as the reference), on plain white, then listed in `ICON_SHEETS` in `scripts/export_assets.py`; new pups with `art/dogs/samoyed.png` + `shiba.png` as references on a flat `#C9D6E3` background.
-  - Cut-outs go through `cut_background` in `scripts/export_assets.py`, then `python3 scripts/export_app_assets.py`.
+  - `20261005120000_yard_extras.sql`
+  - `20261008120000_resident_yard.sql`
+- Higgsfield: the user has **Plus**.
+  - New icons are drawn as a 2×2 sheet with `art/icons/sheet_ui.png` or `sheet_streak_treats.png` as the style reference (`media_upload`, PUT the bytes with curl, `media_confirm`, then pass the media id).
+  - New pups use `art/dogs/samoyed.png` and `shiba.png` as references, on flat `#C9D6E3`.
+  - Cut-outs go through `cut_background` in `scripts/export_assets.py` (it takes `holes` to clear enclosed gaps; white fur can turn see-through), then `python3 scripts/export_app_assets.py` regenerates `app/src/lib/art.ts`.
 
 **Key app files** (`app/src/`)
-- `app/`: screens.
-  - Tabs: `(tabs)/index|ledger|bills|savings|me`.
-  - Sheets: `add`, `categories`, `category`, `budgets`, `budget`, `recurring`, `recurring-rule`, `account`, `account-edit`, `transfer`, `savings-plan`, `plan`, `checkin`, `closet`, `shop`, `dogex`, `report`, `receipt` (full screen), `auth-callback` (redirect only). Every new sheet needs a `<Stack.Screen>` in `app/_layout.tsx`.
-- `db/`:
-  - `schema.ts`: local migrations v1/v2 and the list of synced tables.
-  - `sync.tsx`: push/pull engine plus `useSync`.
-  - `ledger.ts`, `money.ts`, `recurring.ts`: data functions.
-  - `write.ts`: queue/softDelete helpers.
-  - `use-live-query.ts`, `events.ts`.
-- `lib/`: `supabase.ts`, `session.tsx` (guest sign-in), `money.ts` (cents helpers), `dates.ts` (schedule math), `art.ts` (generated by `scripts/export_app_assets.py`: icons, stickers, `pups` poses, `artSize`), `database.types.ts`, `pups.ts` (dogs, items, backdrops, `dogsForDay`), `yard.tsx` (`YardProvider`/`useYard`: Biscuits, owned items, backdrop, outfits, pup style; cached in `meta`), `pup-anchors.json` + `pup-sprites.json` (outfit anchor points, copied from the mockup).
-- Yard: `app/(tabs)/index.tsx` (yard + visit welcome), `app/closet.tsx`, `app/shop.tsx`, `app/dogex.tsx`, `components/pup.tsx` (pup + outfit), `components/yard-pup.tsx` (behaviour, gestures, tricks), `components/weather.tsx`, `db/visits.ts` (today's visits, welcomed list).
-- `components/`: `ui.tsx`, `form.tsx`, `form-sheet.tsx`, `charts.tsx`, `date-picker.tsx`, `tab-bar.tsx`, `ledger-stats.tsx`, `ledger-accounts.tsx`, `bouncy.tsx`, `day-reward.tsx`, `streak-week.tsx`, `account-card.tsx`, `sky.tsx`.
-- Newer `lib/` files: `reminders.ts`, `receipts.ts`, `auth.ts`, `budget-talk.ts`, `report-card.ts`. Tests live in `lib/__tests__/`.
-- Config: `app/app.json` (includes `expo-build-properties` → `ios.enableSceneSupport: true`), `app/metro.config.js` (WASM + COOP/COEP headers), `app/eas.json`, `app/.env` (gitignored; `.env.example` is committed).
+- **Screens (`app/`):**
+  - tabs: `(tabs)/index` (yard) and `ledger`, `bills`, `savings`, `me`;
+  - sheets: `add`, `categories`, `category`, `budgets`, `budget`, `recurring`, `recurring-rule`, `account`, `account-edit`, `transfer`, `savings-plan`, `plan`, `checkin`, `closet`, `shop`, `dogex`, `report`, `receipt`, **`yard-picker`**, **`level`**, plus `auth-callback`;
+  - every new sheet needs a `<Stack.Screen>` in `app/_layout.tsx`.
+- **Data (`db/`):** `schema.ts`, `sync.tsx`, `ledger.ts`, `money.ts`, `recurring.ts`, `write.ts`, `use-live-query.ts`, `events.ts`, `visits.ts` (`todaysVisits` only).
+- **`lib/`:**
+  - `supabase.ts`, `session.tsx`, `money.ts`, `dates.ts`;
+  - `art.ts` (generated);
+  - `database.types.ts` (**edited by hand** after each migration);
+  - `pups.ts` (dogs, items, backdrops, `dogById`; `dogsForDay` is still used only by the report card's pup of the month);
+  - `yard.tsx` (`YardProvider`);
+  - `levels.ts`, `cheer.ts`, `reminders.ts`, `receipts.ts`, `auth.ts`, `budget-talk.ts`, `report-card.ts`;
+  - tests live in `lib/__tests__/`.
+- **Yard components:**
+  - `components/pup.tsx` (pup plus outfit; `drawStyle`);
+  - `components/yard-pup.tsx` (behaviour, gestures, `poke`, edge pan, `cheerAt`, `fedAt`);
+  - `sky.tsx`, `weather.tsx`, `day-receipt.tsx`, `day-reward.tsx`, `streak-week.tsx`, `level-badge.tsx`, `bouncy.tsx`, `account-card.tsx`.
 
 **Running**
-- Mockup: `npm --prefix mockup run dev -- --host`, then http://localhost:5173. Phones on the same Wi-Fi use http://192.168.0.36:5173. Deep links look like `?view=ledger|bills|closet|shop|loading|…`.
-- App (web plus the Metro server for the simulator): `cd app && npm run web` → http://localhost:8081. Launch config name: "pawket-app-web".
-- iOS rebuild (only after adding a native module): `cd app && LANG=en_US.UTF-8 npx expo run:ios --no-bundler`.
-- Simulator: iPhone 18 Pro, UDID `3D127E9F-0F5F-4609-8538-6FE9FC04257F`.
-  - Reopen the app with `exp+pawket://expo-development-client/?url=http%3A%2F%2Flocalhost%3A8081`.
-- Checks: `npx tsc --noEmit && npx expo lint && npm test && npx expo-doctor`.
-- Test guests in Supabase: the current web guest is `bc517211…` and the simulator guest is `6cc25b55…`, plus older stray test guests (`57edfb9a…` and others). They hold test data such as Rent, Boba Tea, a 52-Week plan and Japan trip. They can be cleared.
+- **Dev server (web plus Metro for the simulator):** `preview_start {name: "pawket-app-web"}`, which runs `cd app && npm run web` on port 8081. It gets stopped between sessions, so restart it first.
+- **Simulator:** iPhone 18 Pro, UDID `3D127E9F-0F5F-4609-8538-6FE9FC04257F`.
+  - Built app: `~/Library/Developer/Xcode/DerivedData/Pawket-bskzbflkodmpbeeqeeohqhxmhpcq/Build/Products/Debug-iphonesimulator/Pawket.app`.
+  - Install with the simulator tool's `launch` (`app_path`), or `xcrun simctl install`. Then run `xcrun simctl launch <UDID> com.briamh.pawket`, or open `exp+pawket://expo-development-client/?url=http%3A%2F%2Flocalhost%3A8081`.
+- **Deep links:** `pawket://yard-picker`, `pawket://level`, `pawket://add`, `pawket://shop?tab=yard`.
+- **iOS rebuild** (only after adding a native module): `cd app && npx expo prebuild --platform ios` if `app.json` or plugins changed, then `LANG=en_US.UTF-8 npx expo run:ios --no-bundler`.
+- **Checks:** `cd app && npx tsc --noEmit && npx expo lint && npm test` (and `npx expo-doctor`).
 
-**Gotchas**
-- iOS 27 SDK: needs the UIScene life cycle (the setting above).
-- Tabs: `<TabSlot detachInactiveScreens={false}>` plus `zIndex: 10` on the tab bar, or tabs won't switch on iOS 27.
-- Tab triggers must be written directly in `(tabs)/_layout.tsx`.
-- No tap handlers on SVG shapes, because they break on web. Use `Pressable` overlays.
-- `Bar` uses `flexGrow`, not `flex: 1`, or it collapses in columns.
-- The simulator tap tool drops taps sent less than about 1 s apart.
-- A cold simulator boot can show a blank screen for about a minute on first load.
-- Typed routes only regenerate while the dev server runs.
-- The iOS build must run from the space-free path.
-- On web, `TabSlot` must keep `detachInactiveScreens` on: with it off, react-native-screens drops each tab's size and hiding. Native keeps it off (iOS 27 fix above).
-- React Compiler is on. Gesture-handler v2 builds gestures during render, so `YardPup` opts out (`'use no memo'` + a scoped eslint-disable). Elsewhere keep renders pure (no refs, `Math.random`, `Date.now`).
-- The browser pane's mobile viewport emulation reports a taller window than it shows; test web at the pane's own size.
-- The dev server gets stopped between sessions. The simulator then runs a cached bundle and new images show blank, so restart it first: `preview_start {name: "pawket-app-web"}`.
-- `app/src/lib/database.types.ts` is edited by hand to match each migration (there's no type-generation step).
+## 6. Gotchas
+
+**Code style and tooling**
+- **Never run prettier.** The code is hand-formatted (no semicolons, single quotes, long lines). Prettier's defaults rewrote three files once and they had to be restored from git.
+- **React Compiler is on:**
+  - use `sharedValue.set()` / `.get()` in components;
+  - the `react-hooks/set-state-in-effect` and `react-hooks/refs` lint rules are strict, so use "adjust state during render" or callbacks instead;
+  - gesture-handler components opt out of the compiler with `'use no memo'` (see `YardPup`);
+  - passing a ref to `Gesture.withRef` needs a scoped `eslint-disable-line react-hooks/refs`.
+- **Typed routes:** a new screen gives a TS error on `router.push('/new')` until the dev server regenerates `.expo/types/router.d.ts`. Start the dev server and wait.
+- The yard's pull-down gesture needs `simultaneousHandlers` on the yard's ScrollView, or the scroll view swallows the touch.
+
+**iOS and React Native**
+- iOS 27 needs the UIScene life cycle (`expo-build-properties` → `ios.enableSceneSupport: true`).
+- **Tabs:**
+  - native needs `<TabSlot detachInactiveScreens={false}>` plus `zIndex: 10` on the tab bar, and web needs it **on**;
+  - tab triggers must be written directly in `(tabs)/_layout.tsx`;
+  - the yard stays mounted under other tabs, so it ignores touches while unfocused.
+- No tap handlers on SVG shapes (they break on web); use `Pressable` overlays.
+- `Bar` uses `flexGrow`, not `flex: 1`.
+
+**Server**
+- To test SQL functions, run them inside `do $$ … raise exception … $$` (it rolls back), acting as a user via `set_config('request.jwt.claims', json_build_object('sub', <uuid>, 'role', 'authenticated')::text, true)`.
 - These must match between app and server:
-  - `WEEK_REWARDS` (`components/streak-week.tsx`) ↔ `_count_day`
-  - `FRIEND_LEVELS` (`lib/pups.ts`) ↔ `_level`
-  - Prices in `lib/pups.ts` ↔ `public.shop_items` (treat 15, sitter 60)
-- To test SQL functions, run them inside a `do $$ … raise exception … $$` block: it rolls back, and the results come back in the error message. Scratch guest: `effe0d4d…`.
-- Simulator has no camera: test receipts with "Choose from Photos". `xcrun simctl addmedia <UDID> file.jpg` adds a photo.
-- **After adding a config plugin or changing `app.json` native settings, run `npx expo prebuild --platform ios` before `expo run:ios`.** `ios/` already exists, so `run:ios` alone does not re-apply plugins. Missing this left out the camera permission text in step 5, and "Take photo" crashed the app (iOS kills apps that use the camera without `NSCameraUsageDescription`).
-- Dev-build gotcha: launching the app *and* opening the dev-client URL at once can crash it ("app context has been lost"). Open the URL alone with the app closed.
-- If `expo run:ios` fails at `pod install` after Expo patch updates, run `pod update ExpoModulesWorklets ExpoModulesCore --no-repo-update` in `app/ios`, then build again.
-- The simulator guest (`6cc25b55…`) on 2026-10-04: 10-day streak, Golden unlocked, 282 Biscuits, 9 treats, a $100 overall budget, $3,000 income and $111.18 spent in September (its report card is a D), notifications allowed, reminders at 8 PM.
-- **Simulator tap tool quirks** (the app is fine; this is the tool): the first tap after a launch or reload is often dropped; taps can queue and land seconds later (a late second tap on the open tab sends you back to the yard, by design); after a reload it may stop delivering taps entirely, which `detach` + `attach` fixes. Space taps out and re-screenshot. Deep links are reliable: `xcrun simctl openurl <UDID> "pawket://shop?tab=yard"`, `pawket://ledger`, `pawket://me`. A deep link on a cold start opens a sheet full screen, with its header under the status bar; from the yard it's a normal sheet.
-- If the simulator hangs on the Apple logo: `xcrun simctl shutdown <UDID> && xcrun simctl boot <UDID>`, then `detach`/`attach` the panel. `open -a Simulator` fails on this Mac; the panel works without it.
-- Typed routes: a new screen gives a TS error on `router.push('/new')` until the dev server regenerates `.expo/types/router.d.ts`. Routes are written there with backticks, so grep for `/new` without quotes.
-- React Compiler lint rejects `sharedValue.value = …` inside event handlers in components; use `sharedValue.set(…)`.
-- Sign in with Apple can't be built here: the capability needs a paid Apple Developer team ("No code signing certificates"). Merely installing `expo-apple-authentication` adds the capability (Expo applies its plugin automatically), so don't install it until there's a team.
-- Commits end with `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`. Never commit secrets.
+  - `WEEK_REWARDS` ↔ `_count_day`
+  - `FRIEND_LEVELS` ↔ `_level`
+  - prices in `pups.ts` ↔ `shop_items`
+  - `lib/levels.ts` ↔ `_add_xp` / `_count_day` XP / `set_yard` spot formula
+  - the dog rarities in `pups.ts` ↔ `_offer_options`
+- `profiles` is writable from the app, so `profiles.yard` could be tampered with. That's why `_in_yard` also checks `owned_pups`.
 
-### Supabase auth settings to switch on (the user does these in the dashboard)
+**Simulator and its tap tool**
+- The first tap after a launch or reload is often dropped. Taps can queue and land seconds later, so space them out and re-screenshot.
+- If taps stop arriving entirely, `detach` then `attach` the panel.
+- `xcrun simctl openurl` often shows an "Open in Pawket?" prompt; tap Cancel or Open.
+- Edge-of-screen swipes trigger iOS gestures.
+- **The simulator can wedge** ("Data Migration Failed", stuck on the Apple logo, `simctl` hanging). On 2026-10-05 only **erasing** it fixed it, and that wiped the old test guest. Try `xcrun simctl shutdown` + `boot` first, then `killall -9 com.apple.CoreSimulator.CoreSimulatorService`, then erase as a last resort (ask the user first).
+- After an erase, Pawket must be reinstalled from the DerivedData path above.
+- A cold boot can take a few minutes. Wait for SpringBoard with `xcrun simctl spawn <UDID> launchctl print system | grep SpringBoard`.
+- `open -a Simulator` fails on this Mac; the panel works without it.
+- **Long-running checks:** foreground `sleep` is blocked, so use background Bash or Monitor with an `until` loop.
 
-1. **Custom SMTP** (Authentication → Emails → SMTP), e.g. Resend's free plan. The built-in sender only emails the project team, 2 per hour.
-2. **Email templates** (Authentication → Emails → Templates): add `{{ .Token }}` to both *Magic link* and *Change email address*, e.g. `<p>Your Pawket code: <b>{{ .Token }}</b></p>`, so people get a 6-digit code.
-3. **Manual linking** (Authentication → Sign In / Providers → "Allow manual linking"): needed for "Save this guest" with Google.
-4. **Google** (Authentication → Sign In / Providers → Google): turn on with a Google Cloud OAuth client (Web application; redirect URI `https://zavrojhyxlqpttfppuiz.supabase.co/auth/v1/callback`).
-5. **Redirect URLs** (Authentication → URL Configuration): add `pawket://**` and `exp+pawket://**`.
-6. Leaked-password protection is not needed: Pawket has no passwords (codes and Google only). It also needs the Pro plan.
+**Other**
+- Dev-build gotcha: launching the app **and** opening the dev-client URL at once can crash it ("app context has been lost"). Open the URL alone with the app closed.
+- If `expo run:ios` fails at `pod install` after Expo patch updates, run `pod update ExpoModulesWorklets ExpoModulesCore --no-repo-update` in `app/ios`.
+- Commits end with `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`. Never commit secrets (`app/.env` is git-ignored).
 
-## 5. Exact next steps
+### Supabase auth settings to switch on later (the user does these in the dashboard)
 
-1. `cd /Users/brianhuang/VibeCode-App-1 && git status && git log --oneline -1`. Expect a clean tree on `phase-1-app-foundation` at tag `v4`.
-2. Start the dev server (`preview_start {name: "pawket-app-web"}`), wait for `http://localhost:8081/status` to say `packager-status:running`, then open the simulator app with the dev-client URL above (app closed first) and confirm the yard loads.
-3. Offer the user the open items and let them pick. Suggested order: savings cheer (small), friendship rewards, special treats, animated sheets for the 5 new breeds (Higgsfield art), then the yard extras. Wait for "go".
-4. After each step: run the checks, verify in the iOS simulator, commit and push. Update this file and tag a new version only when the user asks.
+1. Custom SMTP (for example Resend).
+2. Email templates with `{{ .Token }}` (for *Magic link* and *Change email address*).
+3. "Allow manual linking".
+4. Google provider (redirect URI `https://zavrojhyxlqpttfppuiz.supabase.co/auth/v1/callback`).
+5. Redirect URLs `pawket://**` and `exp+pawket://**`.
 
-Before using any Expo API, read `app/AGENTS.md` (it says to fetch the Expo v57 docs first).
+Then set `SIGN_IN_LIVE = true` in `components/account-card.tsx`.
+
+## 7. Exact next steps for a new chat
+
+1. `cd /Users/brianhuang/VibeCode-App-1 && git status -sb && git log --oneline -8`. Expect a clean tree on `phase-1-app-foundation`, 6 commits ahead of origin (if this handoff is itself committed, 7).
+2. Read the spec, the plan and the progress log listed at the top.
+3. Start the dev server (`preview_start {name: "pawket-app-web"}`), boot the simulator if needed, and launch Pawket.
+4. Ask the user which to do first: **finish step 1** (phone checks, review, push), or **make the Samoyed Teen and Big dog drawings early** to approve the evolution look. Wait for "go".
+5. After each step: run the checks, verify in the iOS simulator, commit and push. Update this file and tag a new version only when the user asks.
