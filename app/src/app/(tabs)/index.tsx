@@ -546,8 +546,8 @@ function UnlockModal({ dog, style, onClose }: { dog: Dog; style: PupStyle; onClo
             </View>
           </View>
           <T style={styles.visitText}>
-            You earned it: <T variant="bodyBold">{dog.unlock}</T>. <T variant="bodyBold">{dog.name}</T> the {dog.breed} starts
-            visiting tomorrow — log something new to meet them.
+            You earned it: <T variant="bodyBold">{dog.unlock}</T>. <T variant="bodyBold">{dog.name}</T> the {dog.breed} is one of
+            your pups now — put them out in Who&apos;s out today?
           </T>
           <T variant="hand" style={styles.quote}>
             “{dog.lines[0]}”
