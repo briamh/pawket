@@ -38,9 +38,10 @@ import { budgetMood, moneyLines as talkAbout } from '@/lib/budget-talk'
 import { cheerCount } from '@/lib/cheer'
 import { formatCents } from '@/lib/money'
 import { toDay } from '@/lib/dates'
+import { openOffers } from '@/lib/levels'
 import { backdropById, dogById, DOGS, friendLevel, type Dog } from '@/lib/pups'
 import { useSession } from '@/lib/session'
-import { useYard, type PupStyle } from '@/lib/yard'
+import { useYard, type PupStyle, type Unlock } from '@/lib/yard'
 import { border, colors, fonts, radius, shadow } from '@/theme'
 
 // The backdrop art is 2282×1704; it fills the screen height and scrolls sideways.
@@ -156,13 +157,22 @@ export default function Home() {
     db.runAsync("insert or replace into meta (key, value) values ('yard:chip', ?)", chipHidden ? 'shown' : 'hidden')
   }
 
-  // Once a month, after any celebration: last month's report card (if anything was logged).
+  // After any celebration: each new level-up offer once on this phone (Later leaves it on
+  // the Level screen), then once a month, last month's report card (if anything was logged).
   const quiet = !yard.reward && !yard.newUnlocks[0]
+  const waiting = openOffers(yard.offers, yard.pups)
+    .map((o) => o.level)
+    .join(',')
   useEffect(() => {
     if (!quiet) return
     const last = new Date(now.getFullYear(), now.getMonth() - 1, 1)
     const ym = `${last.getFullYear()}-${String(last.getMonth() + 1).padStart(2, '0')}`
     ;(async () => {
+      for (const level of waiting ? waiting.split(',') : []) {
+        if (await db.getFirstAsync("select 1 from meta where key = 'levelup:' || ?", level)) continue
+        await db.runAsync("insert or replace into meta (key, value) values ('levelup:' || ?, '1')", level)
+        return router.push({ pathname: '/level-up', params: { level } })
+      }
       if (await db.getFirstAsync("select 1 from meta where key = 'report:' || ?", ym)) return
       const any = await db.getFirstAsync(
         'select 1 from entries where deleted_at is null and occurred_at >= ? and occurred_at < ? limit 1',
@@ -172,7 +182,7 @@ export default function Home() {
       await db.runAsync("insert or replace into meta (key, value) values ('report:' || ?, '1')", ym)
       if (any) router.push({ pathname: '/report', params: { ym } })
     })()
-  }, [quiet]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [quiet, waiting]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const [selected, setSelected] = useState<string | null>(null) // the pup whose card is open
   const [poke, setPoke] = useState<{ dog: string; x: number; at: number } | null>(null)
@@ -438,7 +448,7 @@ export default function Home() {
 
       {yard.reward && <DayRewardModal reward={yard.reward} onClose={yard.dismissReward} />}
       {!yard.reward && yard.newUnlocks[0] && (
-        <UnlockModal dog={dogById(yard.newUnlocks[0].dog)} style={yard.style} onClose={yard.dismissUnlock} />
+        <UnlockModal unlock={yard.newUnlocks[0]} style={yard.style} onClose={yard.dismissUnlock} />
       )}
       {receiptOpen && <DayReceipt server={residents[0]?.name ?? 'Mochi'} onClose={() => setReceiptOpen(false)} />}
       {switching && <SwitchLoader to={switching} />}
@@ -528,8 +538,9 @@ function StyleToggle({ value, onChange }: { value: PupStyle; onChange: (s: PupSt
   )
 }
 
-/** A milestone pup was just earned. */
-function UnlockModal({ dog, style, onClose }: { dog: Dog; style: PupStyle; onClose: () => void }) {
+/** A new pup: a milestone goal met, or one chosen at a level-up. */
+function UnlockModal({ unlock, style, onClose }: { unlock: Unlock; style: PupStyle; onClose: () => void }) {
+  const dog = dogById(unlock.dog)
   return (
     <Modal transparent animationType="fade" onRequestClose={onClose}>
       <Pressable style={styles.scrim} onPress={onClose}>
@@ -545,10 +556,21 @@ function UnlockModal({ dog, style, onClose }: { dog: Dog; style: PupStyle; onClo
               <T style={styles.newText}>{dog.rarity.toUpperCase()}</T>
             </View>
           </View>
-          <T style={styles.visitText}>
-            You earned it: <T variant="bodyBold">{dog.unlock}</T>. <T variant="bodyBold">{dog.name}</T> the {dog.breed} is one of
-            your pups now — put them out in Who&apos;s out today?
-          </T>
+          {unlock.via === 'milestone' ? (
+            <T style={styles.visitText}>
+              You earned it: <T variant="bodyBold">{dog.unlock}</T>. <T variant="bodyBold">{dog.name}</T> the {dog.breed} is one of
+              your pups now — put them out in Who&apos;s out today?
+            </T>
+          ) : unlock.inYard ? (
+            <T style={styles.visitText}>
+              <T variant="bodyBold">{dog.name}</T> the {dog.breed} joins your yard!
+            </T>
+          ) : (
+            <T style={styles.visitText}>
+              <T variant="bodyBold">{dog.name}</T> the {dog.breed} is one of your pups now. Make room in Who&apos;s out today to bring them
+              out.
+            </T>
+          )}
           <T variant="hand" style={styles.quote}>
             “{dog.lines[0]}”
           </T>
