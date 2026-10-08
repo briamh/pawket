@@ -738,6 +738,8 @@ export type Database = {
       mark_no_spend: { Args: { p_tz: string }; Returns: Json }
       pet_pup: { Args: { p_dog: string; p_tz: string }; Returns: number | null }
       set_yard: { Args: { p_dogs: string[] }; Returns: string[] }
+      pick_pup: { Args: { p_level: number; p_dog: string | null }; Returns: Json }
+      buy_spot: { Args: Record<string, never>; Returns: Json }
     }
     Enums: {
       [_ in never]: never
