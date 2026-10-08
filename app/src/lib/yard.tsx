@@ -3,7 +3,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 
 import { useSync } from '@/db/sync'
 
-import { spotCount } from './levels'
+import { spotCount, type Offer } from './levels'
 import { BACKDROPS, ITEMS, type BackdropId, type ItemId, type Outfit } from './pups'
 import { useSession } from './session'
 import { supabase } from './supabase'
@@ -42,12 +42,17 @@ type YardData = {
   xp: number
   level: number
   boughtSpots: number
+  /** level-up offers, picked ones included */
+  offers: Offer[]
 }
 
 export type Friend = { hearts: number; last_fed: string | null }
 export type FeedResult = { hearts: number; level: number; level_up: boolean }
 
 /** What counting today paid out, for the celebration. */
+/** A pup to celebrate: a milestone goal met, or one you chose at a level-up. */
+export type Unlock = { dog: string; via: 'milestone' | 'pick'; inYard?: boolean }
+
 export type DayReward = { streak: number; slot: number; treats: number; biscuits: number; sitter: boolean }
 
 type StreakState = Pick<YardData, 'biscuits' | 'treats' | 'sitters' | 'streak' | 'today'> & {
@@ -77,8 +82,11 @@ type YardContextValue = YardData & {
   spots: number
   /** Choose who's out (only your pups, up to `spots`). */
   setYard: (dogs: string[]) => Promise<void>
+  /** Choose a pup from a level-up offer, or null for 🦴 level × 20 when they're all yours already. */
+  pickPup: (level: number, dog: string | null) => Promise<void>
+  buySpot: () => Promise<void>
   /** milestone pups just earned, until their celebration is dismissed */
-  newUnlocks: string[]
+  newUnlocks: Unlock[]
   dismissUnlock: () => void
   /** a small reward to mention in the yard (income logged today), until shown */
   notice: string | null
@@ -104,6 +112,7 @@ const EMPTY: YardData = {
   xp: 0,
   level: 1,
   boughtSpots: 0,
+  offers: [],
 }
 const FREE = new Set<string>([...ITEMS, ...BACKDROPS].filter((i) => i.price === 0).map((i) => i.id))
 
@@ -119,17 +128,19 @@ const timeZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone
 
 /** Your pups and level, or null if offline. */
 async function loadPups(userId: string) {
-  const [pups, wallet] = await Promise.all([
+  const [pups, wallet, offers] = await Promise.all([
     supabase.from('owned_pups').select('dog, stage').order('created_at'),
     supabase.from('wallets').select('xp, level, bought_spots').eq('user_id', userId).maybeSingle(),
+    supabase.from('level_offers').select('level, options, picked').order('level'),
   ])
-  if (pups.error || wallet.error || !wallet.data) return null
+  if (pups.error || wallet.error || offers.error || !wallet.data) return null
   return {
     pups: pups.data.map((p) => p.dog),
     stages: Object.fromEntries(pups.data.map((p) => [p.dog, p.stage])),
     xp: wallet.data.xp,
     level: wallet.data.level,
     boughtSpots: wallet.data.bought_spots,
+    offers: offers.data,
   }
 }
 
@@ -140,7 +151,7 @@ export function YardProvider({ children }: { children: ReactNode }) {
   const userId = session.status === 'ready' ? session.session.user.id : null
   const [data, setData] = useState<YardData>(EMPTY)
   const [reward, setReward] = useState<DayReward | null>(null)
-  const [newUnlocks, setNewUnlocks] = useState<string[]>([])
+  const [newUnlocks, setNewUnlocks] = useState<Unlock[]>([])
   const [notice, setNotice] = useState<string | null>(null)
   const cacheKey = `yard:${userId}`
 
@@ -194,7 +205,7 @@ export function YardProvider({ children }: { children: ReactNode }) {
     (keys: string[] | undefined) => {
       if (!keys?.length) return
       setData((d) => ({ ...d, unlocked: [...new Set([...d.unlocked, ...keys])] }))
-      setNewUnlocks((n) => [...n, ...keys])
+      setNewUnlocks((n) => [...n, ...keys.map((dog) => ({ dog, via: 'milestone' as const }))])
     },
     [],
   )
@@ -269,6 +280,31 @@ export function YardProvider({ children }: { children: ReactNode }) {
           throw new Error(/only/.test(error.message) ? 'No free spots' : "Couldn't save. Check your connection.")
         }
         update({ yard })
+      },
+      pickPup: async (level, dog) => {
+        const { data: result, error } = await supabase.rpc('pick_pup', { p_level: level, p_dog: dog })
+        if (error) {
+          if (/already picked/.test(error.message)) throw new Error('Already chosen')
+          if (/already yours/.test(error.message)) throw new Error('You already have this pup')
+          throw new Error("Couldn't save. Check your connection.")
+        }
+        const r = result as { dog?: string; in_yard?: boolean; biscuits?: number }
+        const offers = data.offers.map((o) => (o.level === level ? { ...o, picked: dog ?? 'biscuits' } : o))
+        if (r.dog) {
+          update({ offers, pups: [...data.pups, r.dog], yard: r.in_yard ? [...data.yard, r.dog] : data.yard })
+          setNewUnlocks((n) => [...n, { dog: r.dog!, via: 'pick', inYard: r.in_yard }])
+        } else update({ offers, biscuits: r.biscuits ?? data.biscuits })
+        refreshPups()
+      },
+      buySpot: async () => {
+        const { data: result, error } = await supabase.rpc('buy_spot')
+        if (error) {
+          if (/not enough/.test(error.message)) throw new Error('Not enough Biscuits')
+          if (/all spots/.test(error.message)) throw new Error('All spots bought')
+          throw new Error("Couldn't buy it. Check your connection.")
+        }
+        const r = result as { biscuits: number; bought_spots: number }
+        update({ biscuits: r.biscuits, boughtSpots: r.bought_spots })
       },
       newUnlocks,
       dismissUnlock: () => setNewUnlocks((n) => n.slice(1)),

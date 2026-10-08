@@ -438,7 +438,7 @@ export default function Home() {
 
       {yard.reward && <DayRewardModal reward={yard.reward} onClose={yard.dismissReward} />}
       {!yard.reward && yard.newUnlocks[0] && (
-        <UnlockModal dog={dogById(yard.newUnlocks[0])} style={yard.style} onClose={yard.dismissUnlock} />
+        <UnlockModal dog={dogById(yard.newUnlocks[0].dog)} style={yard.style} onClose={yard.dismissUnlock} />
       )}
       {receiptOpen && <DayReceipt server={residents[0]?.name ?? 'Mochi'} onClose={() => setReceiptOpen(false)} />}
       {switching && <SwitchLoader to={switching} />}
