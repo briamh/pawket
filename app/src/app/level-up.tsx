@@ -120,7 +120,7 @@ const styles = StyleSheet.create({
     borderColor: colors.ink,
     borderRadius: radius.lg,
   },
-  art: { width: 120, height: 120, justifyContent: 'flex-end', alignItems: 'center' },
+  art: { width: 120, alignItems: 'center' }, // no fixed height: some breeds are taller
   tag: { alignSelf: 'flex-start', paddingVertical: 2, paddingHorizontal: 8, backgroundColor: colors.butter, borderRadius: radius.pill },
   tagText: { fontFamily: fonts.displayBold, fontSize: 12 },
   butterBtn: {

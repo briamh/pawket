@@ -192,10 +192,18 @@ export default function Home() {
   // On iOS the yard stays mounted under the other tabs (see (tabs)/_layout), and its
   // pup gestures would still catch taps there. Only take touches while it's the open tab.
   const [focused, setFocused] = useState(true)
+  // Pop-ups (Modals) wait until a closing sheet has finished sliding away: iOS can't
+  // present one while another is still on screen, and focus comes back before that.
+  const [settled, setSettled] = useState(true)
   useFocusEffect(
     useCallback(() => {
       setFocused(true)
-      return () => setFocused(false)
+      const id = setTimeout(() => setSettled(true), 700) // ponytail: fixed delay, longer than iOS's sheet dismiss
+      return () => {
+        clearTimeout(id)
+        setFocused(false)
+        setSettled(false)
+      }
     }, []),
   )
   // Small rewards earned elsewhere (income logged) wait until the yard is open.
@@ -446,8 +454,8 @@ export default function Home() {
         </Animated.View>
       )}
 
-      {yard.reward && <DayRewardModal reward={yard.reward} onClose={yard.dismissReward} />}
-      {!yard.reward && yard.newUnlocks[0] && (
+      {settled && yard.reward && <DayRewardModal reward={yard.reward} onClose={yard.dismissReward} />}
+      {settled && !yard.reward && yard.newUnlocks[0] && (
         <UnlockModal unlock={yard.newUnlocks[0]} style={yard.style} onClose={yard.dismissUnlock} />
       )}
       {receiptOpen && <DayReceipt server={residents[0]?.name ?? 'Mochi'} onClose={() => setReceiptOpen(false)} />}
