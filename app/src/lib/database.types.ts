@@ -297,6 +297,30 @@ export type Database = {
         }
         Relationships: []
       }
+      level_offers: {
+        Row: {
+          created_at: string
+          level: number
+          options: string[]
+          picked: string | null
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          level: number
+          options: string[]
+          picked?: string | null
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          level?: number
+          options?: string[]
+          picked?: string | null
+          user_id?: string
+        }
+        Relationships: []
+      }
       owned_items: {
         Row: {
           created_at: string
@@ -323,6 +347,30 @@ export type Database = {
           },
         ]
       }
+      owned_pups: {
+        Row: {
+          created_at: string
+          dog: string
+          source: string
+          stage: number
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          dog: string
+          source: string
+          stage?: number
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          dog?: string
+          source?: string
+          stage?: number
+          user_id?: string
+        }
+        Relationships: []
+      }
       profiles: {
         Row: {
           backdrop: string
@@ -333,6 +381,7 @@ export type Database = {
           outfits: Json
           pup_style: string
           updated_at: string
+          yard: string[]
         }
         Insert: {
           backdrop?: string
@@ -343,6 +392,7 @@ export type Database = {
           outfits?: Json
           pup_style?: string
           updated_at?: string
+          yard?: string[]
         }
         Update: {
           backdrop?: string
@@ -353,6 +403,7 @@ export type Database = {
           outfits?: Json
           pup_style?: string
           updated_at?: string
+          yard?: string[]
         }
         Relationships: []
       }
@@ -644,24 +695,33 @@ export type Database = {
       wallets: {
         Row: {
           biscuits: number
+          bought_spots: number
           kibble: number
+          level: number
           sitters: number
           updated_at: string
           user_id: string
+          xp: number
         }
         Insert: {
           biscuits?: number
+          bought_spots?: number
           kibble?: number
+          level?: number
           sitters?: number
           updated_at?: string
           user_id: string
+          xp?: number
         }
         Update: {
           biscuits?: number
+          bought_spots?: number
           kibble?: number
+          level?: number
           sitters?: number
           updated_at?: string
           user_id?: string
+          xp?: number
         }
         Relationships: []
       }
@@ -677,6 +737,7 @@ export type Database = {
       feed_pup: { Args: { p_dog: string; p_tz: string }; Returns: Json }
       mark_no_spend: { Args: { p_tz: string }; Returns: Json }
       pet_pup: { Args: { p_dog: string; p_tz: string }; Returns: number | null }
+      set_yard: { Args: { p_dogs: string[] }; Returns: string[] }
     }
     Enums: {
       [_ in never]: never
