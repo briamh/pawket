@@ -30,3 +30,13 @@ export const spotCount = (level: number, bought: number) => 3 + SPOT_LEVELS.filt
 
 /** Price of the next bought spot, or null once all 3 are bought. */
 export const spotPrice = (bought: number) => SPOT_PRICES[bought] ?? null
+
+/** A saved level-up offer. `picked` is the chosen dog, 'biscuits', or null while waiting. */
+export type Offer = { level: number; options: string[]; picked: string | null }
+
+/** Offers still waiting, lowest level first, with only the pups you don't have yet. */
+export const openOffers = (offers: Offer[], pups: string[]) =>
+  offers
+    .filter((o) => !o.picked)
+    .sort((a, b) => a.level - b.level)
+    .map((o) => ({ level: o.level, choices: o.options.filter((d) => !pups.includes(d)) }))

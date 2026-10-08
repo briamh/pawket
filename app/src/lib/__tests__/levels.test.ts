@@ -1,6 +1,9 @@
 import { describe, expect, it } from '@jest/globals'
+import fs from 'fs'
+import path from 'path'
 
-import { dayXp, levelFromXp, progress, spotCount, spotPrice, xpForLevel } from '../levels'
+import { dayXp, levelFromXp, openOffers, progress, spotCount, spotPrice, xpForLevel } from '../levels'
+import { ALL_DOGS } from '../pups'
 
 describe('xpForLevel', () => {
   it('follows 25 × L × (L − 1)', () => {
@@ -54,5 +57,31 @@ describe('spots', () => {
     expect(spotPrice(1)).toBe(600)
     expect(spotPrice(2)).toBe(1000)
     expect(spotPrice(3)).toBeNull()
+  })
+})
+
+describe('openOffers', () => {
+  it('lists unpicked offers by level, leaving out pups you already have', () => {
+    const offers = [
+      { level: 3, options: ['corgi', 'husky'], picked: null },
+      { level: 2, options: ['beagle'], picked: null },
+      { level: 4, options: ['golden'], picked: 'golden' },
+    ]
+    expect(openOffers(offers, ['corgi'])).toEqual([
+      { level: 2, choices: ['beagle'] },
+      { level: 3, choices: ['husky'] },
+    ])
+  })
+
+  it('keeps an offer whose pups are all yours, with no choices left', () => {
+    expect(openOffers([{ level: 2, options: ['corgi'], picked: null }], ['corgi'])).toEqual([{ level: 2, choices: [] }])
+  })
+})
+
+describe('breed rarities', () => {
+  it('match the server offer weights', () => {
+    const sql = fs.readFileSync(path.join(__dirname, '../../../../supabase/migrations/20261008120000_resident_yard.sql'), 'utf8')
+    const server = Object.fromEntries([...sql.matchAll(/\('(\w+)',\s*'(Common|Uncommon|Rare|Legendary)'\)/g)].map((m) => [m[1], m[2]]))
+    expect(server).toEqual(Object.fromEntries(ALL_DOGS.map((d) => [d.id, d.rarity])))
   })
 })
