@@ -14,7 +14,7 @@ const RARITY_COLOR = { Common: colors.inkSoft, Uncommon: colors.pos, Rare: color
 /** Dog-ex: the pups you've met, with friendship, and the ones still to find. */
 export default function DogEx() {
   const yard = useYard()
-  const met = (id: string) => yard.met.includes(id) || !!yard.friends[id]
+  const met = (id: string) => yard.pups.includes(id)
   const metCount = ALL_DOGS.filter((d) => met(d.id)).length
   // met first, then pups that can visit, then milestone pups still to earn
   const rank = (id: string, unlock?: string) => (met(id) ? 0 : !unlock || yard.unlocked.includes(id) ? 1 : 2)

@@ -13,10 +13,8 @@ import { createEntry, deleteEntry, getCategory, getEntry, listAccounts, listCate
 import { useSync } from '@/db/sync'
 import type { Category, EntryType } from '@/db/types'
 import { useLiveQuery } from '@/db/use-live-query'
-import { getWelcomed, todaysVisits } from '@/db/visits'
 import { icons, type IconName } from '@/lib/art'
 import { confirm } from '@/lib/confirm'
-import { toDay } from '@/lib/dates'
 import { centsToInput, evalCents, pressKey } from '@/lib/money'
 import { deleteReceipt, pickPhoto, receiptPath, uploadReceipt, useReceiptUrls } from '@/lib/receipts'
 import { useSession } from '@/lib/session'
@@ -112,9 +110,6 @@ export default function EntrySheet() {
       else await createEntry(db, userId, input, entryId)
       if (savedReceipt && !receipt) deleteReceipt(savedReceipt)
       router.back()
-      // A new pup is on its way: go and meet it in the yard.
-      const welcomed = await getWelcomed(db, toDay(new Date()))
-      if ((await todaysVisits(db)).some((v) => !welcomed.includes(v.category_id))) router.navigate('/')
     } catch (e) {
       setHint(String((e as Error).message))
     }

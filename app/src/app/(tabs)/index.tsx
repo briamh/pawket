@@ -120,7 +120,7 @@ export default function Home() {
   // Today's visitors: the first three expense categories, each with its pup.
   const day = toDay(new Date())
   const visits = useLiveQuery(`visits:${day}`, ['entries', 'categories'], (d) => todaysVisits(d)).data
-  const dogsToday = yard.dogsToday
+  const dogsToday = useMemo(() => yard.yard.map(dogById), [yard.yard]) // replaced by the resident yard in Task 4
   const visitors = useMemo(
     () => (dogsToday.length ? (visits ?? []).map((v, i) => ({ ...v, dog: dogsToday[i] })) : []),
     [visits, dogsToday],
