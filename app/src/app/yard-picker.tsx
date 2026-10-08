@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native'
 import Animated, { FadeIn, FadeOut } from 'react-native-reanimated'
 
+import { Bouncy } from '@/components/bouncy'
 import { Pup } from '@/components/pup'
 import { SheetHeader } from '@/components/sheet-header'
 import { T } from '@/components/ui'
@@ -16,6 +17,7 @@ import { border, colors, fonts, radius, shadow } from '@/theme'
 export default function YardPicker() {
   const yard = useYard()
   const [hint, setHint] = useState<string | null>(null)
+  const [buying, setBuying] = useState(false)
   const full = yard.yard.length >= yard.spots
 
   const toggle = (dogId: string) => {
@@ -23,6 +25,18 @@ export default function YardPicker() {
     const out = yard.yard.includes(dogId)
     if (!out && full) return setHint('No free spots — take a pup in first')
     yard.setYard(out ? yard.yard.filter((d) => d !== dogId) : [...yard.yard, dogId]).catch((e: Error) => setHint(e.message))
+  }
+
+  const buy = async () => {
+    if (buying) return
+    setBuying(true)
+    setHint(null)
+    try {
+      await yard.buySpot()
+    } catch (e) {
+      setHint((e as Error).message)
+    }
+    setBuying(false)
   }
 
   // Spots still to come: the free ones from levels, then the next one to buy.
@@ -95,9 +109,16 @@ export default function YardPicker() {
         {price !== null ? (
           <View style={styles.spot}>
             <T variant="bodyBold">+1 spot for 🦴 {price}</T>
-            <View style={[styles.buy, styles.buyOff]}>
-              <T variant="small">Coming next update</T>
-            </View>
+            <Bouncy
+              onPress={buy}
+              disabled={buying}
+              accessibilityRole="button"
+              accessibilityLabel={`Buy a yard spot for ${price} Biscuits`}
+              // dimmed when short, but still tappable so it can say why
+              style={[styles.buy, (yard.biscuits ?? 0) < price ? styles.buyOff : styles.buyOn]}
+            >
+              <T variant="bodyBold">Buy 🦴 {price}</T>
+            </Bouncy>
           </View>
         ) : (
           <T variant="small" style={styles.center}>
@@ -167,5 +188,6 @@ const styles = StyleSheet.create({
     borderStyle: 'dashed',
   },
   buy: { paddingVertical: 6, paddingHorizontal: 12, borderRadius: radius.pill, borderWidth: border.thin, borderColor: colors.ink },
+  buyOn: { backgroundColor: colors.butter },
   buyOff: { backgroundColor: colors.line, borderColor: colors.line },
 })

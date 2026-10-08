@@ -1,8 +1,11 @@
+import { router } from 'expo-router'
 import { ScrollView, StyleSheet, View } from 'react-native'
 
+import { Bouncy } from '@/components/bouncy'
 import { SheetHeader } from '@/components/sheet-header'
 import { Bar, T } from '@/components/ui'
-import { progress, SPOT_LEVELS } from '@/lib/levels'
+import { openOffers, progress, SPOT_LEVELS } from '@/lib/levels'
+import { dogById } from '@/lib/pups'
 import { useYard } from '@/lib/yard'
 import { border, colors, fonts, radius } from '@/theme'
 
@@ -17,6 +20,8 @@ export default function Level() {
   const yard = useYard()
   const { level, into, need } = progress(yard.xp)
   const next = Array.from({ length: 5 }, (_, i) => level + 1 + i)
+  const waiting = openOffers(yard.offers, yard.pups)
+  const past = yard.offers.filter((o) => o.picked)
 
   return (
     <View style={styles.sheet}>
@@ -31,6 +36,31 @@ export default function Level() {
             {into} / {need} XP · {need - into} XP to level {level + 1}
           </T>
         </View>
+
+        {waiting.length > 0 && (
+          <>
+            <T variant="title">Waiting for you</T>
+            <View style={styles.card}>
+              {waiting.map((o) => (
+                <View key={o.level} style={styles.row}>
+                  <View style={styles.lv}>
+                    <T style={styles.lvText}>Lv {o.level}</T>
+                  </View>
+                  <T variant="small" style={{ flex: 1 }}>
+                    Choose a new friend
+                  </T>
+                  <Bouncy
+                    onPress={() => router.push({ pathname: '/level-up', params: { level: String(o.level) } })}
+                    accessibilityRole="button"
+                    style={styles.choose}
+                  >
+                    <T variant="bodyBold">Choose</T>
+                  </Bouncy>
+                </View>
+              ))}
+            </View>
+          </>
+        )}
 
         <T variant="title">How to earn XP</T>
         <View style={styles.card}>
@@ -60,6 +90,24 @@ export default function Level() {
             </View>
           ))}
         </View>
+
+        {past.length > 0 && (
+          <>
+            <T variant="title">Past picks</T>
+            <View style={styles.card}>
+              {past.map((o) => (
+                <View key={o.level} style={styles.row}>
+                  <View style={styles.lv}>
+                    <T style={styles.lvText}>Lv {o.level}</T>
+                  </View>
+                  <T variant="small" style={{ flex: 1 }}>
+                    {o.picked === 'biscuits' ? `🦴 ${o.level * 20}` : `${dogById(o.picked!).name} the ${dogById(o.picked!).breed}`}
+                  </T>
+                </View>
+              ))}
+            </View>
+          </>
+        )}
       </ScrollView>
     </View>
   )
@@ -83,4 +131,12 @@ const styles = StyleSheet.create({
   xp: { width: 120, color: colors.pos },
   lv: { width: 52, alignItems: 'center', paddingVertical: 2, backgroundColor: colors.blue, borderRadius: radius.pill },
   lvText: { fontFamily: fonts.displayBold, fontSize: 13 },
+  choose: {
+    paddingVertical: 6,
+    paddingHorizontal: 14,
+    backgroundColor: colors.butter,
+    borderWidth: border.thin,
+    borderColor: colors.ink,
+    borderRadius: radius.pill,
+  },
 })
