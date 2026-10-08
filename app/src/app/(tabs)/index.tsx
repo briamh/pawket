@@ -145,7 +145,7 @@ export default function Home() {
   const { mood, left } = useMemo(() => budgetMood(budgets ?? []), [budgets])
   const moneyLines = useMemo(() => talkAbout(budgets ?? []), [budgets])
 
-  // The visits + budget chip above the + button fades into a small bubble when tapped.
+  // The pups-out + budget chip above the + button opens Who's out today?; a long press tucks it into a small bubble.
   const [chipHidden, setChipHidden] = useState(false)
   useEffect(() => {
     db.getFirstAsync<{ value: string }>("select value from meta where key = 'yard:chip'").then((r) => setChipHidden(r?.value === 'hidden'))
@@ -374,7 +374,7 @@ export default function Home() {
             onPress={toggleChip}
             hitSlop={8}
             accessibilityRole="button"
-            accessibilityLabel="Show today's visits and budget"
+            accessibilityLabel="Show your pups and budget"
             // a tight or blown budget still tints the bubble
             style={[styles.miniBtn, left !== null && mood !== 'happy' && { borderColor: MOOD_COLOR[mood], borderWidth: 2.5 }]}
           >
@@ -383,7 +383,13 @@ export default function Home() {
         </Animated.View>
       ) : (
         <Animated.View key="chip" entering={FadeIn.duration(250)} exiting={FadeOut.duration(200)} style={[styles.visits, shadow, { bottom: insets.bottom + 88 }]}>
-          <Pressable onPress={toggleChip} accessibilityRole="button" accessibilityHint="Tap to tuck it away" style={styles.visitsRow}>
+          <Pressable
+            onPress={() => router.push('/yard-picker')}
+            onLongPress={toggleChip}
+            accessibilityRole="button"
+            accessibilityHint="Opens Who's out today. Long press to tuck it away"
+            style={styles.visitsRow}
+          >
             <Image source={icons.pets} style={{ width: 22, height: 22 }} />
             <T variant="small" style={{ color: colors.ink }}>
               {`${residents.length}/${yard.spots} pups out`}
