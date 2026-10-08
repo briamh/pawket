@@ -23,6 +23,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import { DayReceipt } from '@/components/day-receipt'
 import { DayRewardModal } from '@/components/day-reward'
+import { LevelBadge } from '@/components/level-badge'
 import { drawStyle, Pup } from '@/components/pup'
 import { Sky, sunBox, useParallax } from '@/components/sky'
 import { Bar, BiscuitPill, T } from '@/components/ui'
@@ -351,6 +352,7 @@ export default function Home() {
       <View style={[styles.hudLeft, { top: insets.top + 8 }]} pointerEvents="box-none">
         <BiscuitPill value={yard.biscuits} />
         <BiscuitPill value={yard.treats} icon={icons.treat} />
+        <LevelBadge xp={yard.xp} />
         <StyleToggle value={switching ?? yard.style} onChange={switchStyle} />
       </View>
       <View style={[styles.hudRight, { top: insets.top + 8 }]} pointerEvents="box-none">
