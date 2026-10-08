@@ -18,6 +18,7 @@ export default function YardPicker() {
   const yard = useYard()
   const [hint, setHint] = useState<string | null>(null)
   const [buying, setBuying] = useState(false)
+  const [buyHint, setBuyHint] = useState<string | null>(null) // shown by the Buy button, which sits far below the top hint
   const full = yard.yard.length >= yard.spots
 
   const toggle = (dogId: string) => {
@@ -30,11 +31,11 @@ export default function YardPicker() {
   const buy = async () => {
     if (buying) return
     setBuying(true)
-    setHint(null)
+    setBuyHint(null)
     try {
       await yard.buySpot()
     } catch (e) {
-      setHint((e as Error).message)
+      setBuyHint((e as Error).message)
     }
     setBuying(false)
   }
@@ -124,6 +125,11 @@ export default function YardPicker() {
           <T variant="small" style={styles.center}>
             All spots bought. Your yard is as big as it gets!
           </T>
+        )}
+        {buyHint && (
+          <Animated.View entering={FadeIn} exiting={FadeOut} style={styles.hint}>
+            <T variant="bodyBold">{buyHint}</T>
+          </Animated.View>
         )}
       </ScrollView>
     </View>
