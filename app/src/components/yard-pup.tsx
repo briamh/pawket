@@ -96,13 +96,15 @@ type Props = {
   moneyLines: string[]
   /** changes each time the pup is fed, to play the happy reaction */
   fedAt?: number
+  /** changes each time you log a new category, so every pup cheers */
+  cheerAt?: number
 }
 
 // Gesture-handler v2 builds gestures during render, so the React Compiler
 // can't tell these callbacks only run on touches. This component opts out of
 // the compiler and its render-purity lint rules.
 /* eslint-disable react-hooks/purity, react-hooks/refs, react-hooks/immutability, react-hooks/set-state-in-effect */
-export function YardPup({ dog, style, outfit, slot, worldW, yMin, yMax, scrollX, viewW, isNew, onOpenCloset, onTap, poke, onEdgePan, onCarry, active, fedAt, mood, moneyLines }: Props) {
+export function YardPup({ dog, style, outfit, slot, worldW, yMin, yMax, scrollX, viewW, isNew, onOpenCloset, onTap, poke, onEdgePan, onCarry, active, fedAt, cheerAt, mood, moneyLines }: Props) {
   'use no memo'
   const width = pupWidth(dog, style)
   const height = pupHeight(dog.id, style, width)
@@ -252,6 +254,15 @@ export function YardPup({ dog, style, outfit, slot, worldW, yMin, yMax, scrollX,
     react('hop')
     burst('heart', 5)
   }, [fedAt]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // You logged something new: hop and cheer.
+  useEffect(() => {
+    if (!cheerAt) return
+    stopAct()
+    rest(4000)
+    react('hop')
+    burst('heart', 3)
+  }, [cheerAt]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Another pup was tapped nearby: turn toward the commotion and perk up (sleepers keep sleeping).
   useEffect(() => {

@@ -30,13 +30,14 @@ import { Weather } from '@/components/weather'
 import { YardPup } from '@/components/yard-pup'
 import { useLiveQuery } from '@/db/use-live-query'
 import { listBudgetsForMonth } from '@/db/money'
-import { getWelcomed, markWelcomed, todaysVisits } from '@/db/visits'
+import { todaysVisits } from '@/db/visits'
 import { askOnce } from '@/lib/reminders'
 import { backdrops, icons, pups, stickers, type IconName } from '@/lib/art'
 import { budgetMood, moneyLines as talkAbout } from '@/lib/budget-talk'
+import { cheerCount } from '@/lib/cheer'
 import { formatCents } from '@/lib/money'
 import { toDay } from '@/lib/dates'
-import { backdropById, dogById, DOGS, friendLevel, MAX_DAILY_VISITS, type Dog } from '@/lib/pups'
+import { backdropById, dogById, DOGS, friendLevel, type Dog } from '@/lib/pups'
 import { useSession } from '@/lib/session'
 import { useYard, type PupStyle } from '@/lib/yard'
 import { border, colors, fonts, radius, shadow } from '@/theme'
@@ -60,7 +61,7 @@ const SIDE_BUTTONS: { id: 'checkin' | 'dogex' | 'shop' | 'closet'; icon: IconNam
   { id: 'closet', icon: 'clothing', label: 'Closet' },
 ]
 
-/** The yard: today's visiting pups, the HUD, and the "a pup is visiting!" welcome. */
+/** The yard: the pups you've put out, the HUD, and their cheer when you log. */
 export default function Home() {
   const { width, height } = useWindowDimensions()
   const insets = useSafeAreaInsets()
@@ -117,14 +118,24 @@ export default function Home() {
     return to - from
   }
 
-  // Today's visitors: the first three expense categories, each with its pup.
+  // The pups you've put out (Who's out today?).
+  const residents = useMemo(() => yard.yard.map(dogById), [yard.yard])
+
+  // Logging a new expense category (the first three a day pay 🦴 5) makes them cheer.
   const day = toDay(new Date())
-  const visits = useLiveQuery(`visits:${day}`, ['entries', 'categories'], (d) => todaysVisits(d)).data
-  const dogsToday = useMemo(() => yard.yard.map(dogById), [yard.yard]) // replaced by the resident yard in Task 4
-  const visitors = useMemo(
-    () => (dogsToday.length ? (visits ?? []).map((v, i) => ({ ...v, dog: dogsToday[i] })) : []),
-    [visits, dogsToday],
-  )
+  const visitCount = useLiveQuery(`visits:${day}`, ['entries', 'categories'], (d) => todaysVisits(d)).data?.length ?? null
+  const [prevCount, setPrevCount] = useState<number | null>(null)
+  const [cheers, setCheers] = useState(0)
+  const [toast, setToast] = useState<string | null>(null)
+  const flash = useCallback((msg: string) => setToast(msg), [])
+  if (visitCount !== null && visitCount !== prevCount) {
+    // adjusting state while rendering: only a rise while the yard is open counts
+    if (cheerCount(prevCount, visitCount)) {
+      setCheers((c) => c + 1)
+      setToast('Your pups cheered! 🦴 +5')
+    }
+    setPrevCount(visitCount)
+  }
 
   // This month's budgets set the pups' mood and give them real numbers to talk about.
   const now = new Date()
@@ -144,17 +155,8 @@ export default function Home() {
     db.runAsync("insert or replace into meta (key, value) values ('yard:chip', ?)", chipHidden ? 'shown' : 'hidden')
   }
 
-  const [welcomed, setWelcomed] = useState<string[] | null>(null)
-
-  useEffect(() => {
-    getWelcomed(db, day).then(setWelcomed)
-  }, [db, day])
-  const [justWelcomed, setJustWelcomed] = useState<string[]>([]) // these pups get an entrance
-  const arriving = welcomed && visitors.find((v) => !welcomed.includes(v.category_id))
-  const inYard = visitors.filter((v) => welcomed?.includes(v.category_id))
-
-  // Once a month, after any welcome or celebration: last month's report card (if anything was logged).
-  const quiet = welcomed !== null && !arriving && !yard.reward && !yard.newUnlocks[0]
+  // Once a month, after any celebration: last month's report card (if anything was logged).
+  const quiet = !yard.reward && !yard.newUnlocks[0]
   useEffect(() => {
     if (!quiet) return
     const last = new Date(now.getFullYear(), now.getMonth() - 1, 1)
@@ -175,7 +177,7 @@ export default function Home() {
   const [poke, setPoke] = useState<{ dog: string; x: number; at: number } | null>(null)
   const patted = useRef(new Set<string>())
   const [fedAt, setFedAt] = useState<Partial<Record<string, number>>>({})
-  const selectedPup = inYard.find((v) => v.dog.id === selected)?.dog
+  const selectedPup = residents.find((d) => d.id === selected)
   // On iOS the yard stays mounted under the other tabs (see (tabs)/_layout), and its
   // pup gestures would still catch taps there. Only take touches while it's the open tab.
   const [focused, setFocused] = useState(true)
@@ -185,8 +187,6 @@ export default function Home() {
       return () => setFocused(false)
     }, []),
   )
-  const [toast, setToast] = useState<string | null>(null)
-  const flash = useCallback((msg: string) => setToast(msg), [])
   // Small rewards earned elsewhere (income logged) wait until the yard is open.
   const { notice, clearNotice } = yard
   const shown = toast ?? (focused ? notice : null)
@@ -199,15 +199,12 @@ export default function Home() {
     return () => clearTimeout(id)
   }, [shown]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  const welcome = async () => {
-    if (!arriving) return
-    await markWelcomed(db, day, arriving.category_id)
-    setJustWelcomed((j) => [...j, arriving.category_id])
-    setWelcomed(await getWelcomed(db, day))
-    flash(`${arriving.dog.name} joined the yard! 🦴 +5`)
-    yard.claimVisits()
-    askOnce(db) // a gentle reminder offer, now that they've met a pup
-  }
+  const { claimVisits } = yard
+  useEffect(() => {
+    if (!cheers) return
+    claimVisits()
+    askOnce(db) // a gentle reminder offer, now that logging has paid off
+  }, [cheers, db, claimVisits])
 
   const [switching, setSwitching] = useState<PupStyle | null>(null)
   const switchStyle = (to: PupStyle) => {
@@ -291,28 +288,29 @@ export default function Home() {
           >
             <View style={{ width: worldW, height }}>
               <Image key={backdrop.id} source={backdrops[backdrop.art]} style={StyleSheet.absoluteFill} contentFit="cover" transition={250} />
-              {inYard.map((v, i) => (
+              {residents.map((dog, i) => (
                 <YardPup
-                  key={`${v.dog.id}-${drawStyle(v.dog.id, yard.style)}`}
-                  dog={v.dog}
-                  style={drawStyle(v.dog.id, yard.style)}
-                  outfit={yard.outfits[v.dog.id]}
+                  key={`${dog.id}-${drawStyle(dog.id, yard.style)}`}
+                  dog={dog}
+                  style={drawStyle(dog.id, yard.style)}
+                  outfit={yard.outfits[dog.id]}
                   slot={i}
                   worldW={worldW}
                   yMin={height * Y_MIN}
                   yMax={height * Y_MAX}
                   scrollX={scrollX}
                   viewW={width}
-                  isNew={justWelcomed.includes(v.category_id)}
+                  isNew={false}
                   onOpenCloset={openCloset}
                   onTap={tapPup}
                   poke={poke}
                   onEdgePan={panBy}
-              onCarry={wake}
+                  onCarry={wake}
                   active={focused}
                   mood={mood}
                   moneyLines={moneyLines}
-                  fedAt={fedAt[v.dog.id]}
+                  fedAt={fedAt[dog.id]}
+                  cheerAt={cheers}
                 />
               ))}
             </View>
@@ -361,7 +359,7 @@ export default function Home() {
             key={b.id}
             accessibilityRole="button"
             accessibilityLabel={b.label}
-            onPress={() => (b.id === 'closet' ? openCloset(inYard[0]?.dog.id ?? DOGS[0].id) : router.push(`/${b.id}`))}
+            onPress={() => (b.id === 'closet' ? openCloset(residents[0]?.id ?? DOGS[0].id) : router.push(`/${b.id}`))}
             style={({ pressed }) => [styles.sideBtn, shadow, pressed && { transform: [{ scale: 0.94 }] }]}
           >
             <Image source={icons[b.icon]} style={styles.sideIcon} contentFit="contain" />
@@ -388,7 +386,7 @@ export default function Home() {
           <Pressable onPress={toggleChip} accessibilityRole="button" accessibilityHint="Tap to tuck it away" style={styles.visitsRow}>
             <Image source={icons.pets} style={{ width: 22, height: 22 }} />
             <T variant="small" style={{ color: colors.ink }}>
-              {inYard.length ? `${inYard.length}/${MAX_DAILY_VISITS} pups visited today` : 'Log an expense to invite a pup'}
+              {`${residents.length}/${yard.spots} pups out`}
             </T>
             {left !== null && (
               <T variant="small" style={{ color: MOOD_COLOR[mood] }}>
@@ -430,12 +428,11 @@ export default function Home() {
         </Animated.View>
       )}
 
-      {arriving && <VisitModal dog={arriving.dog} category={arriving.name} style={yard.style} onWelcome={welcome} />}
-      {!arriving && yard.reward && <DayRewardModal reward={yard.reward} onClose={yard.dismissReward} />}
-      {!arriving && !yard.reward && yard.newUnlocks[0] && (
+      {yard.reward && <DayRewardModal reward={yard.reward} onClose={yard.dismissReward} />}
+      {!yard.reward && yard.newUnlocks[0] && (
         <UnlockModal dog={dogById(yard.newUnlocks[0])} style={yard.style} onClose={yard.dismissUnlock} />
       )}
-      {receiptOpen && <DayReceipt server={dogsToday[0]?.name ?? 'Mochi'} onClose={() => setReceiptOpen(false)} />}
+      {receiptOpen && <DayReceipt server={residents[0]?.name ?? 'Mochi'} onClose={() => setReceiptOpen(false)} />}
       {switching && <SwitchLoader to={switching} />}
     </View>
   )
@@ -520,38 +517,6 @@ function StyleToggle({ value, onChange }: { value: PupStyle; onChange: (s: PupSt
         )
       })}
     </View>
-  )
-}
-
-function VisitModal({ dog, category, style, onWelcome }: { dog: Dog; category: string; style: PupStyle; onWelcome: () => void }) {
-  return (
-    <Modal transparent animationType="fade" onRequestClose={onWelcome}>
-      <Pressable style={styles.scrim} onPress={onWelcome}>
-        <Animated.View entering={ZoomIn.springify().damping(14)} style={styles.card}>
-          <View style={styles.ribbon}>
-            <T variant="title" style={{ color: '#fff' }}>
-              A pup is visiting!
-            </T>
-          </View>
-          <View style={styles.visitArt}>
-            <Pup dog={dog} pose="happy" width={style === 'sticker' ? 150 : 170} style={style} />
-            <View style={styles.newTag}>
-              <T style={styles.newText}>NEW</T>
-            </View>
-          </View>
-          <T style={styles.visitText}>
-            Woof! <T variant="bodyBold">{dog.name}</T> the {dog.breed} smelled your <T variant="bodyBold">{category}</T> entry and
-            trotted over.
-          </T>
-          <T variant="hand" style={styles.quote}>
-            “{dog.lines[0]}”
-          </T>
-          <Pressable onPress={onWelcome} accessibilityRole="button" style={({ pressed }) => [styles.butterBtn, pressed && { transform: [{ scale: 0.97 }] }]}>
-            <T variant="title">Welcome in! 🦴 +5</T>
-          </Pressable>
-        </Animated.View>
-      </Pressable>
-    </Modal>
   )
 }
 
