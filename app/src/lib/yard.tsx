@@ -1,9 +1,9 @@
 import { useSQLiteContext } from 'expo-sqlite'
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 
 import { useSync } from '@/db/sync'
 
-import { spotCount, type Offer } from './levels'
+import { newPups, spotCount, type Offer } from './levels'
 import { BACKDROPS, ITEMS, type BackdropId, type ItemId, type Outfit } from './pups'
 import { useSession } from './session'
 import { supabase } from './supabase'
@@ -200,12 +200,20 @@ export function YardProvider({ children }: { children: ReactNode }) {
     }
   }, [db, userId, cacheKey, update])
 
-  // Newly earned milestone pups: remember them and queue their celebration.
+  // Your pups as they were before this server call (a ref, so addUnlocks stays stable for the sync effect).
+  const pupsRef = useRef<string[]>([])
+  useEffect(() => {
+    pupsRef.current = data.pups
+  }, [data.pups])
+
+  // Newly earned milestone pups: remember them and queue their celebration,
+  // unless a level-up pick already brought that pup home.
   const addUnlocks = useCallback(
     (keys: string[] | undefined) => {
       if (!keys?.length) return
       setData((d) => ({ ...d, unlocked: [...new Set([...d.unlocked, ...keys])] }))
-      setNewUnlocks((n) => [...n, ...keys.map((dog) => ({ dog, via: 'milestone' as const }))])
+      const fresh = newPups(keys, pupsRef.current)
+      setNewUnlocks((n) => [...n, ...fresh.map((dog) => ({ dog, via: 'milestone' as const }))])
     },
     [],
   )

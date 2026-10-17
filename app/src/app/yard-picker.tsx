@@ -8,6 +8,7 @@ import { Pup } from '@/components/pup'
 import { SheetHeader } from '@/components/sheet-header'
 import { T } from '@/components/ui'
 import { stickers } from '@/lib/art'
+import { confirm } from '@/lib/confirm'
 import { SPOT_LEVELS, spotPrice } from '@/lib/levels'
 import { ALL_DOGS } from '@/lib/pups'
 import { useYard } from '@/lib/yard'
@@ -29,7 +30,10 @@ export default function YardPicker() {
   }
 
   const buy = async () => {
-    if (buying) return
+    if (buying || price === null) return
+    const have = yard.biscuits ?? 0
+    // like every other Biscuit spend: ask first (only when you can afford it; otherwise the server says why)
+    if (have >= price && !(await confirm('Buy a yard spot?', `It costs ${price} Biscuits. You'll have ${have - price} left.`, `Buy 🦴 ${price}`))) return
     setBuying(true)
     setBuyHint(null)
     try {

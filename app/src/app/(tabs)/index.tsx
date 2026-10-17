@@ -157,38 +157,6 @@ export default function Home() {
     db.runAsync("insert or replace into meta (key, value) values ('yard:chip', ?)", chipHidden ? 'shown' : 'hidden')
   }
 
-  // After any celebration: each new level-up offer once on this phone (Later leaves it on
-  // the Level screen), then once a month, last month's report card (if anything was logged).
-  const quiet = !yard.reward && !yard.newUnlocks[0]
-  const waiting = openOffers(yard.offers, yard.pups)
-    .map((o) => o.level)
-    .join(',')
-  useEffect(() => {
-    if (!quiet) return
-    const last = new Date(now.getFullYear(), now.getMonth() - 1, 1)
-    const ym = `${last.getFullYear()}-${String(last.getMonth() + 1).padStart(2, '0')}`
-    ;(async () => {
-      for (const level of waiting ? waiting.split(',') : []) {
-        if (await db.getFirstAsync("select 1 from meta where key = 'levelup:' || ?", level)) continue
-        await db.runAsync("insert or replace into meta (key, value) values ('levelup:' || ?, '1')", level)
-        return router.push({ pathname: '/level-up', params: { level } })
-      }
-      if (await db.getFirstAsync("select 1 from meta where key = 'report:' || ?", ym)) return
-      const any = await db.getFirstAsync(
-        'select 1 from entries where deleted_at is null and occurred_at >= ? and occurred_at < ? limit 1',
-        last.toISOString(),
-        new Date(now.getFullYear(), now.getMonth(), 1).toISOString(),
-      )
-      await db.runAsync("insert or replace into meta (key, value) values ('report:' || ?, '1')", ym)
-      if (any) router.push({ pathname: '/report', params: { ym } })
-    })()
-  }, [quiet, waiting]) // eslint-disable-line react-hooks/exhaustive-deps
-
-  const [selected, setSelected] = useState<string | null>(null) // the pup whose card is open
-  const [poke, setPoke] = useState<{ dog: string; x: number; at: number } | null>(null)
-  const patted = useRef(new Set<string>())
-  const [fedAt, setFedAt] = useState<Partial<Record<string, number>>>({})
-  const selectedPup = residents.find((d) => d.id === selected)
   // On iOS the yard stays mounted under the other tabs (see (tabs)/_layout), and its
   // pup gestures would still catch taps there. Only take touches while it's the open tab.
   const [focused, setFocused] = useState(true)
@@ -206,6 +174,38 @@ export default function Home() {
       }
     }, []),
   )
+  // After any celebration: each new level-up offer once on this phone (Later leaves it on
+  // the Level screen), then once a month, last month's report card (if anything was logged).
+  const quiet = !yard.reward && !yard.newUnlocks[0]
+  const waiting = openOffers(yard.offers, yard.pups)
+    .map((o) => o.level)
+    .join(',')
+  useEffect(() => {
+    if (!quiet || !settled) return // not over another tab, nor while a sheet is still closing
+    const last = new Date(now.getFullYear(), now.getMonth() - 1, 1)
+    const ym = `${last.getFullYear()}-${String(last.getMonth() + 1).padStart(2, '0')}`
+    ;(async () => {
+      for (const level of waiting ? waiting.split(',') : []) {
+        if (await db.getFirstAsync("select 1 from meta where key = 'levelup:' || ?", level)) continue
+        await db.runAsync("insert or replace into meta (key, value) values ('levelup:' || ?, '1')", level)
+        return router.push({ pathname: '/level-up', params: { level } })
+      }
+      if (await db.getFirstAsync("select 1 from meta where key = 'report:' || ?", ym)) return
+      const any = await db.getFirstAsync(
+        'select 1 from entries where deleted_at is null and occurred_at >= ? and occurred_at < ? limit 1',
+        last.toISOString(),
+        new Date(now.getFullYear(), now.getMonth(), 1).toISOString(),
+      )
+      await db.runAsync("insert or replace into meta (key, value) values ('report:' || ?, '1')", ym)
+      if (any) router.push({ pathname: '/report', params: { ym } })
+    })()
+  }, [quiet, waiting, settled]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  const [selected, setSelected] = useState<string | null>(null) // the pup whose card is open
+  const [poke, setPoke] = useState<{ dog: string; x: number; at: number } | null>(null)
+  const patted = useRef(new Set<string>())
+  const [fedAt, setFedAt] = useState<Partial<Record<string, number>>>({})
+  const selectedPup = residents.find((d) => d.id === selected)
   // Small rewards earned elsewhere (income logged) wait until the yard is open.
   const { notice, clearNotice } = yard
   const shown = toast ?? (focused ? notice : null)

@@ -40,3 +40,6 @@ export const openOffers = (offers: Offer[], pups: string[]) =>
     .filter((o) => !o.picked)
     .sort((a, b) => a.level - b.level)
     .map((o) => ({ level: o.level, choices: o.options.filter((d) => !pups.includes(d)) }))
+
+/** Milestone pups worth a "new pup" pop-up: not ones you already found at a level-up. */
+export const newPups = (earned: string[], pups: string[]) => earned.filter((d) => !pups.includes(d))

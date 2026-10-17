@@ -2,7 +2,7 @@ import { describe, expect, it } from '@jest/globals'
 import fs from 'fs'
 import path from 'path'
 
-import { dayXp, levelFromXp, openOffers, progress, spotCount, spotPrice, xpForLevel } from '../levels'
+import { dayXp, levelFromXp, newPups, openOffers, progress, spotCount, spotPrice, xpForLevel } from '../levels'
 import { ALL_DOGS } from '../pups'
 
 describe('xpForLevel', () => {
@@ -83,5 +83,12 @@ describe('breed rarities', () => {
     const sql = fs.readFileSync(path.join(__dirname, '../../../../supabase/migrations/20261008120000_resident_yard.sql'), 'utf8')
     const server = Object.fromEntries([...sql.matchAll(/\('(\w+)',\s*'(Common|Uncommon|Rare|Legendary)'\)/g)].map((m) => [m[1], m[2]]))
     expect(server).toEqual(Object.fromEntries(ALL_DOGS.map((d) => [d.id, d.rarity])))
+  })
+})
+
+describe('newPups', () => {
+  it('celebrates only milestone pups you did not already have (a level-up pick may have found them first)', () => {
+    expect(newPups(['golden', 'beagle'], ['samoyed', 'golden'])).toEqual(['beagle'])
+    expect(newPups(['golden'], ['golden'])).toEqual([])
   })
 })
