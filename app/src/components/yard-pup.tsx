@@ -18,7 +18,7 @@ import Svg, { Path } from 'react-native-svg'
 import { baseFacing, Pup, pupHeight, pupWidth, type Pose } from '@/components/pup'
 import type { Mood } from '@/lib/budget-talk'
 import type { Dog, Outfit } from '@/lib/pups'
-import type { PupStyle } from '@/lib/yard'
+import { useYard, type PupStyle } from '@/lib/yard'
 import { colors, fonts } from '@/theme'
 
 // One pup living in the yard: it wanders, looks around, scratches and naps on
@@ -106,6 +106,7 @@ type Props = {
 /* eslint-disable react-hooks/purity, react-hooks/refs, react-hooks/immutability, react-hooks/set-state-in-effect */
 export function YardPup({ dog, style, outfit, slot, worldW, yMin, yMax, scrollX, viewW, isNew, onOpenCloset, onTap, poke, onEdgePan, onCarry, active, fedAt, cheerAt, mood, moneyLines }: Props) {
   'use no memo'
+  const name = useYard().nameOf(dog.id)
   const width = pupWidth(dog, style)
   const height = pupHeight(dog.id, style, width)
   const x = useSharedValue(0) // feet: centre-bottom of the drawing
@@ -390,7 +391,7 @@ export function YardPup({ dog, style, outfit, slot, worldW, yMin, yMax, scrollX,
       {particles.map((p) => (
         <FloatingParticle key={p.id} {...p} />
       ))}
-      {bubble && <Bubble key={bubble} name={dog.name} text={bubble} onDone={() => setBubble(null)} />}
+      {bubble && <Bubble key={bubble} name={name} text={bubble} onDone={() => setBubble(null)} />}
     </Animated.View>
   )
 }

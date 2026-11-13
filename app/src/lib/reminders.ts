@@ -4,7 +4,6 @@ import { useEffect, useState } from 'react'
 import { AppState, Platform } from 'react-native'
 
 import { reminderTimes, toDay, type Reminder } from './dates'
-import { dogById } from './pups'
 import { useSession } from './session'
 import { useYard } from './yard'
 
@@ -85,7 +84,7 @@ export function useReminders() {
   const yard = useYard()
   const userId = session.status === 'ready' ? session.session.user.id : null
   const counted = !!yard.today
-  const firstPup = yard.yard[0] ?? 'samoyed' // the reminder is signed by a pup that's out
+  const firstName = yard.nameOf(yard.yard[0] ?? 'samoyed') // the reminder is signed by a pup that's out
   const [version, setVersion] = useState(0)
 
   useEffect(() => {
@@ -101,7 +100,7 @@ export function useReminders() {
   useEffect(() => {
     if (!native || !userId) return
     running = running
-      .then(async () => schedule(reminderTimes(await getReminder(db), counted), () => dogById(firstPup).name))
+      .then(async () => schedule(reminderTimes(await getReminder(db), counted), () => firstName))
       .catch(() => {})
-  }, [db, userId, counted, firstPup, version])
+  }, [db, userId, counted, firstName, version])
 }

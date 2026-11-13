@@ -245,6 +245,9 @@ export const backdropById = (id: string) => BACKDROPS.find((b) => b.id === id) ?
 export const MAX_DAILY_VISITS = 3
 
 // Hearts needed for friendship levels 1–5. Must match public._level on the server.
+/** A name the player types for a pup: tidy spaces, 12 characters at most. Empty means "keep the pup's own name". */
+export const cleanName = (input: string) => Array.from(input.trim().replace(/\s+/g, ' ')).slice(0, 12).join('').trim()
+
 export const FRIEND_LEVELS = [3, 8, 15, 25, 40]
 
 /** A pup's friendship level and progress towards the next one. */

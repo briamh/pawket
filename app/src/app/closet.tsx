@@ -67,7 +67,7 @@ export default function Closet() {
             <Pup dog={dog} pose={POSES[pose]} outfit={outfit} width={Math.round(pupWidth(dog, yard.style) * size)} style={yard.style} />
           </Animated.View>
         </Pressable>
-        <T variant="title">{dog.name}</T>
+        <T variant="title">{yard.nameOf(dog.id)}</T>
         <T variant="small">{dog.breed}</T>
         {Object.keys(outfit).length > 0 && (
           <Pressable onPress={() => save({})} hitSlop={8}>
@@ -84,7 +84,7 @@ export default function Closet() {
             key={d.id}
             onPress={() => setDogId(d.id)}
             accessibilityRole="button"
-            accessibilityLabel={d.name}
+            accessibilityLabel={yard.nameOf(d.id)}
             accessibilityState={{ selected: d.id === dog.id }}
             style={[styles.dogChip, d.id === dog.id && styles.dogChipOn]}
           >

@@ -48,7 +48,7 @@ export function Pup({ dog, pose = 'idle', outfit, width, style }: { dog: Dog; po
         source={frames ? pups[frames][pose] : stickers[dog.id]}
         style={{ width, height }}
         contentFit="contain"
-        accessibilityLabel={dog.name}
+        accessibilityLabel={yard.nameOf(dog.id)}
       />
       {SLOT_ORDER.map((slot) => {
         const itemId = outfit?.[slot]

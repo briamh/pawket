@@ -48,7 +48,7 @@ export default function DogEx() {
               <View style={styles.art}>
                 <Pup dog={d} pose="sit" outfit={yard.outfits[d.id]} width={80} style={yard.style} />
               </View>
-              <T variant="title">{d.name}</T>
+              <T variant="title">{yard.nameOf(d.id)}</T>
               <T variant="small">
                 {d.breed} · <T variant="small" style={{ color: RARITY_COLOR[d.rarity] }}>{d.rarity}</T>
               </T>

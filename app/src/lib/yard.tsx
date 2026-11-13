@@ -4,7 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { useSync } from '@/db/sync'
 
 import { newPups, spotCount, type Offer } from './levels'
-import { BACKDROPS, ITEMS, type BackdropId, type ItemId, type Outfit } from './pups'
+import { BACKDROPS, cleanName, dogById, ITEMS, type BackdropId, type ItemId, type Outfit } from './pups'
 import { useSession } from './session'
 import { supabase } from './supabase'
 
@@ -22,6 +22,8 @@ type YardData = {
   backdrop: BackdropId
   outfits: Partial<Record<string, Outfit>>
   style: PupStyle
+  /** your own names for pups, by dog id */
+  names: Partial<Record<string, string>>
   treats: number
   /** streak freezes held (max 2) */
   sitters: number
@@ -71,6 +73,10 @@ type YardContextValue = YardData & {
   setBackdrop: (id: BackdropId) => Promise<void>
   setOutfit: (dogId: string, outfit: Outfit) => Promise<void>
   setStyle: (style: PupStyle) => Promise<void>
+  /** What the player calls this pup: their own name for it, or the pup's own. */
+  nameOf: (dogId: string) => string
+  /** Give a pup your own name. An empty name goes back to the pup's own. */
+  setPupName: (dogId: string, name: string) => Promise<void>
   /** Pay out today's visits (safe to repeat). */
   claimVisits: () => Promise<void>
   /** Count today as a no-spend day (max 2 in 7 days). */
@@ -99,6 +105,7 @@ const EMPTY: YardData = {
   backdrop: 'garden',
   outfits: {},
   style: 'sticker',
+  names: {},
   treats: 0,
   sitters: 0,
   streak: 0,
@@ -173,7 +180,7 @@ export function YardProvider({ children }: { children: ReactNode }) {
       const cached = await db.getFirstAsync<{ value: string }>('select value from meta where key = ?', cacheKey)
       if (cached && !cancelled) setData({ ...EMPTY, ...JSON.parse(cached.value) })
       const [profile, owned, wallet, friends, pups, unlocks] = await Promise.all([
-        supabase.from('profiles').select('backdrop, outfits, pup_style, yard').eq('id', userId).maybeSingle(),
+        supabase.from('profiles').select('backdrop, outfits, pup_style, yard, pup_names').eq('id', userId).maybeSingle(),
         supabase.from('owned_items').select('item_id'),
         supabase.from('wallets').select('biscuits, kibble, sitters').eq('user_id', userId).maybeSingle(),
         supabase.from('friendships').select('dog, hearts, last_fed'),
@@ -189,6 +196,7 @@ export function YardProvider({ children }: { children: ReactNode }) {
         backdrop: (profile.data?.backdrop as BackdropId) ?? 'garden',
         outfits: (profile.data?.outfits as YardData['outfits']) ?? {},
         style: (profile.data?.pup_style as PupStyle) ?? 'sticker',
+        names: (profile.data?.pup_names as YardData['names']) ?? {},
         friends: Object.fromEntries((friends.data ?? []).map(({ dog, ...f }) => [dog, f])),
         unlocked: unlocks.data.map((u) => u.key),
         yard: profile.data?.yard ?? [],
@@ -262,7 +270,7 @@ export function YardProvider({ children }: { children: ReactNode }) {
   const value = useMemo<YardContextValue>(() => {
     const owns = (id: string) => FREE.has(id) || data.owned.includes(id)
     // Profile changes show straight away and roll back if the server says no.
-    const saveProfile = async (patch: Partial<YardData>, row: { backdrop?: string; outfits?: YardData['outfits']; pup_style?: string }) => {
+    const saveProfile = async (patch: Partial<YardData>, row: { backdrop?: string; outfits?: YardData['outfits']; pup_style?: string; pup_names?: YardData['names'] }) => {
       if (!userId) throw new Error('Still signing in')
       const before = data
       update(patch)
@@ -365,6 +373,12 @@ export function YardProvider({ children }: { children: ReactNode }) {
         return saveProfile({ outfits }, { outfits })
       },
       setStyle: (style) => saveProfile({ style }, { pup_style: style }),
+      nameOf: (dogId) => data.names[dogId] ?? dogById(dogId).name,
+      setPupName: (dogId, name) => {
+        const { [dogId]: _old, ...rest } = data.names
+        const names = cleanName(name) ? { ...rest, [dogId]: cleanName(name) } : rest
+        return saveProfile({ names }, { pup_names: names })
+      },
     }
   }, [data, reward, newUnlocks, notice, userId, update, claimVisits, applyStreak, addUnlocks, refreshPups])
 

@@ -84,13 +84,13 @@ export default function YardPicker() {
                 onPress={() => toggle(d.id)}
                 accessibilityRole="checkbox"
                 accessibilityState={{ checked: out }}
-                accessibilityLabel={`${d.name}${out ? ', out in the yard' : ''}`}
+                accessibilityLabel={`${yard.nameOf(d.id)}${out ? ', out in the yard' : ''}`}
                 style={({ pressed }) => [styles.cell, out && styles.out, pressed && { transform: [{ scale: 0.97 }] }]}
               >
                 <View style={styles.art}>
                   <Pup dog={d} pose="sit" outfit={yard.outfits[d.id]} width={76} style={yard.style} />
                 </View>
-                <T variant="bodyBold">{d.name}</T>
+                <T variant="bodyBold">{yard.nameOf(d.id)}</T>
                 <T variant="small">{out ? 'In the yard' : 'Resting'}</T>
                 {out && (
                   <View style={styles.check}>

@@ -379,6 +379,7 @@ export type Database = {
           display_name: string
           id: string
           outfits: Json
+          pup_names: Json
           pup_style: string
           updated_at: string
           yard: string[]
@@ -390,6 +391,7 @@ export type Database = {
           display_name?: string
           id: string
           outfits?: Json
+          pup_names?: Json
           pup_style?: string
           updated_at?: string
           yard?: string[]
@@ -401,6 +403,7 @@ export type Database = {
           display_name?: string
           id?: string
           outfits?: Json
+          pup_names?: Json
           pup_style?: string
           updated_at?: string
           yard?: string[]

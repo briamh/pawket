@@ -101,7 +101,7 @@ export default function Level() {
                     <T style={styles.lvText}>Lv {o.level}</T>
                   </View>
                   <T variant="small" style={{ flex: 1 }}>
-                    {o.picked === 'biscuits' ? `🦴 ${o.level * 20}` : `${dogById(o.picked!).name} the ${dogById(o.picked!).breed}`}
+                    {o.picked === 'biscuits' ? `🦴 ${o.level * 20}` : `${yard.nameOf(o.picked!)} the ${dogById(o.picked!).breed}`}
                   </T>
                 </View>
               ))}

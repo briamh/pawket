@@ -63,14 +63,14 @@ export default function LevelUp() {
               onPress={() => pick(id)}
               disabled={busy}
               accessibilityRole="button"
-              accessibilityLabel={`Choose ${dog.name} the ${dog.breed}`}
+              accessibilityLabel={`Choose ${yard.nameOf(id)} the ${dog.breed}`}
               style={[styles.card, shadow]}
             >
               <View style={styles.art}>
                 <Pup dog={dog} pose="happy" width={110} style={yard.style} />
               </View>
               <View style={{ flex: 1, gap: 4 }}>
-                <T variant="title">{dog.name}</T>
+                <T variant="title">{yard.nameOf(id)}</T>
                 <T variant="small">{dog.breed}</T>
                 <View style={styles.tag}>
                   <T style={styles.tagText}>{dog.rarity.toUpperCase()}</T>

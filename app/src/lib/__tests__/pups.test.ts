@@ -1,6 +1,6 @@
 import { describe, expect, it } from '@jest/globals'
 
-import { DOGS, dogsForDay, friendLevel } from '../pups'
+import { cleanName, DOGS, dogsForDay, friendLevel } from '../pups'
 
 describe('dogsForDay', () => {
   it('is the same on every call, so every device agrees', () => {
@@ -32,5 +32,22 @@ describe('friendLevel', () => {
   it('reports progress within the level', () => {
     expect(friendLevel(10)).toEqual({ level: 2, from: 8, to: 15, max: false })
     expect(friendLevel(40)).toEqual({ level: 5, from: 40, to: 40, max: true })
+  })
+})
+
+describe('cleanName', () => {
+  it('trims and collapses spaces', () => {
+    expect(cleanName('  Sir   Fluff  ')).toBe('Sir Fluff')
+  })
+
+  it('is empty for nothing but spaces, so the pup keeps its own name', () => {
+    expect(cleanName('')).toBe('')
+    expect(cleanName('   ')).toBe('')
+  })
+
+  it('keeps at most 12 characters, without splitting an emoji', () => {
+    expect(cleanName('Abcdefghijklmnop')).toBe('Abcdefghijkl')
+    expect(cleanName('🐶 Bo')).toBe('🐶 Bo')
+    expect(cleanName('Abcdefghijk🐶🐶')).toBe('Abcdefghijk🐶')
   })
 })

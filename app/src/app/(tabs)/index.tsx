@@ -243,8 +243,8 @@ export default function Home() {
       setFedAt((f) => ({ ...f, [dog.id]: Date.now() }))
       flash(
         r.level_up
-          ? `${dog.name} is now friendship Lv ${r.level}! 🦴 +${r.level * 25} and a treat`
-          : `${dog.name} loved it! ♥ +1 · 🦴 +2`,
+          ? `${yard.nameOf(dog.id)} is now friendship Lv ${r.level}! 🦴 +${r.level * 25} and a treat`
+          : `${yard.nameOf(dog.id)} loved it! ♥ +1 · 🦴 +2`,
       )
     } catch (e) {
       flash((e as Error).message)
@@ -258,7 +258,7 @@ export default function Home() {
     const key = `${day}:${dogId}`
     if (patted.current.has(key)) return
     patted.current.add(key)
-    yard.pet(dogId).then((paid) => paid && flash(`${dogById(dogId).name} loved the pat! 🦴 +1`))
+    yard.pet(dogId).then((paid) => paid && flash(`${yard.nameOf(dogId)} loved the pat! 🦴 +1`))
   }
 
   const openCloset = useCallback((dogId: string) => router.push({ pathname: '/closet', params: { dog: dogId } }), [])
@@ -458,7 +458,7 @@ export default function Home() {
       {settled && !yard.reward && yard.newUnlocks[0] && (
         <UnlockModal unlock={yard.newUnlocks[0]} style={yard.style} onClose={yard.dismissUnlock} />
       )}
-      {receiptOpen && <DayReceipt server={residents[0]?.name ?? 'Mochi'} onClose={() => setReceiptOpen(false)} />}
+      {receiptOpen && <DayReceipt server={yard.nameOf(residents[0]?.id ?? 'samoyed')} onClose={() => setReceiptOpen(false)} />}
       {switching && <SwitchLoader to={switching} />}
     </View>
   )
@@ -485,6 +485,7 @@ function PupCard({
   onClose: () => void
 }) {
   const { level, from, to, max } = friendLevel(hearts)
+  const name = useYard().nameOf(dog.id)
   return (
     <Animated.View entering={FadeIn.duration(150)} exiting={FadeOut.duration(150)} style={[styles.pupCard, shadow, { bottom }]}>
       <View style={styles.pupCardTop}>
@@ -493,7 +494,7 @@ function PupCard({
         </View>
         <View style={{ flex: 1, gap: 3 }}>
           <T variant="title">
-            {dog.name} <T variant="small">· Friendship Lv {level}</T>
+            {name} <T variant="small">· Friendship Lv {level}</T>
           </T>
           <View style={styles.heartRow}>
             <Bar value={max ? 1 : hearts - from} max={max ? 1 : to - from} color={colors.pinkDeep} />
@@ -549,6 +550,7 @@ function StyleToggle({ value, onChange }: { value: PupStyle; onChange: (s: PupSt
 /** A new pup: a milestone goal met, or one chosen at a level-up. */
 function UnlockModal({ unlock, style, onClose }: { unlock: Unlock; style: PupStyle; onClose: () => void }) {
   const dog = dogById(unlock.dog)
+  const name = useYard().nameOf(dog.id)
   return (
     <Modal transparent animationType="fade" onRequestClose={onClose}>
       <Pressable style={styles.scrim} onPress={onClose}>
@@ -566,16 +568,16 @@ function UnlockModal({ unlock, style, onClose }: { unlock: Unlock; style: PupSty
           </View>
           {unlock.via === 'milestone' ? (
             <T style={styles.visitText}>
-              You earned it: <T variant="bodyBold">{dog.unlock}</T>. <T variant="bodyBold">{dog.name}</T> the {dog.breed} is one of
+              You earned it: <T variant="bodyBold">{dog.unlock}</T>. <T variant="bodyBold">{name}</T> the {dog.breed} is one of
               your pups now — put them out in Who&apos;s out today?
             </T>
           ) : unlock.inYard ? (
             <T style={styles.visitText}>
-              <T variant="bodyBold">{dog.name}</T> the {dog.breed} joins your yard!
+              <T variant="bodyBold">{name}</T> the {dog.breed} joins your yard!
             </T>
           ) : (
             <T style={styles.visitText}>
-              <T variant="bodyBold">{dog.name}</T> the {dog.breed} is one of your pups now. Make room in Who&apos;s out today to bring them
+              <T variant="bodyBold">{name}</T> the {dog.breed} is one of your pups now. Make room in Who&apos;s out today to bring them
               out.
             </T>
           )}
