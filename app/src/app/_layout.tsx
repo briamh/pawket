@@ -9,6 +9,7 @@ import { StatusBar } from 'expo-status-bar'
 import { useEffect } from 'react'
 import { GestureHandlerRootView } from 'react-native-gesture-handler'
 
+import { Onboarding } from '@/components/onboarding'
 import { migrate } from '@/db/schema'
 import { SyncProvider } from '@/db/sync'
 import { useReminders } from '@/lib/reminders'
@@ -69,6 +70,7 @@ export default function RootLayout() {
               <Stack.Screen name="receipt" options={{ presentation: 'fullScreenModal' }} />
               <Stack.Screen name="report" options={{ presentation: 'modal' }} />
             </Stack>
+            <Onboarding />
             </YardProvider>
           </SyncForSession>
         </SessionProvider>
