@@ -11,7 +11,7 @@ import { Pup } from '@/components/pup'
 import { T } from '@/components/ui'
 import { backdrops } from '@/lib/art'
 import { STARTERS } from '@/lib/levels'
-import { finishOnboarding, needsOnboarding } from '@/lib/onboarding'
+import { favouriteFirst, finishOnboarding, needsOnboarding } from '@/lib/onboarding'
 import { cleanName, dogById } from '@/lib/pups'
 import { useYard } from '@/lib/yard'
 import { border, colors, fonts, radius, shadow } from '@/theme'
@@ -49,8 +49,9 @@ export function Onboarding() {
 
   // Best effort: still signing in or offline just means the pup keeps its place and its own name.
   const save = async () => {
-    if (favourite !== STARTERS[0]) await yard.setYard([favourite, ...STARTERS.filter((d) => d !== favourite)]).catch(() => {})
-    if (shownName !== dog.name) await yard.setPupName(favourite, shownName).catch(() => {})
+    const order = favouriteFirst(yard.yard, favourite, STARTERS)
+    if (order) await yard.setYard(order).catch(() => {})
+    if (shownName !== yard.nameOf(favourite)) await yard.setPupName(favourite, shownName).catch(() => {})
   }
   const choose = async () => {
     if (busy) return

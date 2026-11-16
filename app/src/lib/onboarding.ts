@@ -13,3 +13,9 @@ export async function needsOnboarding(db: SQLiteDatabase) {
 export async function finishOnboarding(db: SQLiteDatabase) {
   await db.runAsync("insert or replace into meta (key, value) values ('onboarded', '1')")
 }
+
+/** Who's out, with the favourite leading; null when it already does. Keeps every pup that's out (`starters` until the yard loads). */
+export function favouriteFirst(yard: readonly string[], favourite: string, starters: readonly string[]) {
+  const out = yard.length ? yard : starters
+  return out[0] === favourite ? null : [favourite, ...out.filter((d) => d !== favourite)]
+}
